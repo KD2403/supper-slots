@@ -257,52 +257,98 @@ const allowed=i=>!st.skip.includes(i.id)&&st.diets.every(d=>DIETS.find(x=>x[0]==
 const pool=c=>ING.filter(i=>i.cat===c&&allowed(i));
 
 /* ---------- sound (WebAudio chiptune) ---------- */
-let ac;
-function tone(f,d=.05,type='square',vol=.06,when=0){
-  if(st.muted)return;
-  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
-  const t=ac.currentTime+when,o=ac.createOscillator(),g=ac.createGain();
-  o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
-  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}catch(e){}
+let ac,noiseBuf;
+function getAC(){
+  if(st.muted)return null;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}catch(e){return null}
 }
-const sTick=()=>tone(900+Math.random()*200,.025,'square',.03);
+function tone(f,d=.05,type='square',vol=.06,when=0,dest){
+  const A=getAC();if(!A)return;
+  const t=A.currentTime+when,o=A.createOscillator(),g=A.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(dest||A.destination);o.start(t);o.stop(t+d+.02);
+}
+const sTick=()=>{if(!mus)tone(900+Math.random()*200,.025,'square',.03)};
 const sStop=r=>{tone(160-r*10,.09,'square',.09);tone(520+r*130,.08,'square',.05,.03)};
-const sWin=()=>[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.1,'square',.06,i*.09));
-const sPull=()=>{tone(220,.06,'sawtooth',.05);tone(140,.1,'sawtooth',.05,.05)};
+const sWin=()=>[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,i===6?.35:.1,'square',.06,i*.09));
+const sPull=()=>{tone(220,.06,'sawtooth',.05);tone(140,.1,'sawtooth',.05,.05);[0,1,2,3].forEach(i=>tone(1200,.015,'square',.03,.08+i*.03))};
+
+/* ---------- spin music: a bouncy, silly chiptune loop ----------
+   32 sixteenth-steps. Each reel that stops pushes the key up and the tempo faster;
+   while the last reel spins alone, a snare roll builds. */
+const M=[72,0,76,0,79,0,76,0, 81,0,79,0,76,0,74,0, 72,0,74,76,0,74,72,0, 67,0,69,0,71,0,74,0];
+const BS=[48,0,55,0,48,0,55,0, 53,0,60,0,53,0,60,0, 48,0,55,0,48,0,55,0, 43,0,50,0,43,0,47,0];
+let mus=null;
+const hz=m=>440*2**((m-69)/12);
+function noise(t,d,vol,dest,hp=6000){
+  const A=ac;noiseBuf=noiseBuf||(()=>{const b=A.createBuffer(1,A.sampleRate*.3,A.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;return b})();
+  const s=A.createBufferSource(),f=A.createBiquadFilter(),g=A.createGain();
+  s.buffer=noiseBuf;f.type='highpass';f.frequency.value=hp;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  s.connect(f).connect(g).connect(dest);s.start(t);s.stop(t+d+.02);
+}
+function note(m,t,d,type,vol,dest,slide){
+  const o=ac.createOscillator(),g=ac.createGain();
+  o.type=type;o.frequency.setValueAtTime(hz(m),t);if(slide)o.frequency.exponentialRampToValueAtTime(hz(m+slide),t+d);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(dest);o.start(t);o.stop(t+d+.02);
+}
+function playStep(s,t){
+  const o=mus.out,tr=mus.trans,sx=60/mus.tempo/4;
+  if(M[s])note(M[s]+tr,t,sx*1.6,'square',.045,o);
+  if(M[s]&&s%8===4)note(M[s]+tr+12,t+sx*.5,sx,'triangle',.03,o);         // sparkle echo
+  if(BS[s])note(BS[s]+tr,t,sx*1.8,'triangle',.11,o);
+  if(s%8===0)note(36,t,.12,'sine',.25,o,-12);                               // kick
+  if(s%8===4)noise(t,.09,.12,o,1800);                                       // snare
+  if(s%2===0)noise(t,.03,s%4===0?.05:.025,o);                               // hi-hat
+  if(s===30)note(60+tr,t,sx*2,'square',.04,o,19);                           // silly "boing" slide
+  if(mus.roll){mus.rollV=Math.min(.16,mus.rollV+.004);noise(t,.05,mus.rollV,o,2500);noise(t+sx/2,.05,mus.rollV*.8,o,2500)}
+}
+function musicStart(){
+  musicStop(true);const A=getAC();if(!A)return;
+  const out=A.createGain();out.gain.value=.9;out.connect(A.destination);
+  mus={out,step:0,next:A.currentTime+.05,tempo:152,trans:0,roll:false,rollV:.02};
+  mus.iv=setInterval(()=>{if(!mus)return;while(mus.next<ac.currentTime+.12){playStep(mus.step,mus.next);mus.next+=60/mus.tempo/4;mus.step=(mus.step+1)%32}},25);
+}
+function musicStop(now){
+  if(!mus)return;clearInterval(mus.iv);const g=mus.out.gain,t=ac.currentTime;
+  g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+(now?.02:.15));const o=mus.out;setTimeout(()=>o.disconnect(),400);mus=null;
+}
+function musicReelStopped(left){if(!mus)return;mus.trans+=2;mus.tempo+=14;if(left===1)mus.roll=true}
 
 /* ---------- reels ---------- */
 const reelEls=[...document.querySelectorAll('.reel')],strips=reelEls.map(r=>r.querySelector('.strip'));
 let cell=90,spinning=0;
-const cur=[null,null,null],pos=[0,0,0];
+const cur=[null,null,null];
 const cellHTML=i=>`<div class="cell"><img src="${i.img}" alt="${i.name}"></div>`;
 function measure(){
   cell=Math.round(reelEls[0].clientWidth);
   $('reels').style.setProperty('--cell',cell+'px');$('reels').style.setProperty('--win',Math.round(cell*1.7)+'px');
-  reelEls.forEach((r,k)=>{r.style.setProperty('--cell',cell+'px')});
+  reelEls.forEach(r=>r.style.setProperty('--cell',cell+'px'));
   strips.forEach((s,k)=>{if(!spinning)place(k,cur[k])});
 }
 const center=idx=>-(idx*cell-(cell*1.7-cell)/2);
 function place(k,item){strips[k].innerHTML=[pick(k),item,pick(k)].map(cellHTML).join('');strips[k].style.transform=`translateY(${center(1)}px)`}
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 function pick(k,not){const p=pool(k);const q=p.length>1&&not?p.filter(i=>i.id!==not):p;return rnd(q.length?q:ING.filter(i=>i.cat===k))}
-const easeBack=t=>{const c=1.4;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
+// fast cruise, then a long, teasing slowdown with a little bounce at the end
+const easeSpin=t=>{const c=1.2;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function spinReel(k,delay){
+function spinReel(k,dur){
   return new Promise(done=>{
-    const target=pick(k,cur[k]?.id),n=reduce?4:22+k*6;
+    const target=pick(k,cur[k]?.id),n=Math.round(dur/1000*(reduce?3:12));
     const seq=[pick(k),cur[k]||pick(k)];
     for(let i=0;i<n;i++)seq.push(pick(k));
     seq.push(target,pick(k));
     strips[k].innerHTML=seq.map(cellHTML).join('');
-    const from=center(1),to=center(seq.length-2),dur=(reduce?350:900)+delay;
+    const from=center(1),to=center(seq.length-2);
     let t0=null,last=-1;
     reelEls[k].classList.toggle('blur',!reduce);
     const step=ts=>{
-      t0??=ts;const t=Math.min(1,(ts-t0)/dur);const y=from+(to-from)*easeBack(t);
+      t0??=ts;const t=Math.min(1,(ts-t0)/dur);const y=from+(to-from)*easeSpin(t);
       strips[k].style.transform=`translateY(${y}px)`;
-      const ci=Math.floor(-y/cell);if(ci!==last){last=ci;if(t<.92)sTick()}
-      if(t>.72)reelEls[k].classList.remove('blur');
+      const ci=Math.floor(-y/cell);if(ci!==last){last=ci;if(t<.95)sTick()}
+      if(t>.6)reelEls[k].classList.remove('blur');
       if(t<1)requestAnimationFrame(step);else{cur[k]=target;sStop(k);place(k,target);done()}
     };
     requestAnimationFrame(step);
@@ -316,10 +362,13 @@ function bulbsRun(on){
 async function spin(which){
   if(spinning)return;
   for(const k of which)if(!pool(k).length){toast(`No ${['carbs','veg','proteins'][k]} left with these filters. Loosen a diet or un-skip something.`);return}
-  spinning=1;lock(true);bulbsRun(true);$('reels').classList.remove('win');
-  await Promise.all(which.map((k,i)=>spinReel(k,i*(reduce?0:420))));
-  spinning=0;lock(false);bulbsRun(false);
-  st.result=cur.map(i=>i.id);save();showResult();
+  spinning=1;lock(true);bulbsRun(true);$('reels').classList.remove('win');musicStart();
+  // full spin: about 6 seconds, reels stop one after another; single re-spin: about 3 seconds
+  const durs=reduce?[600,800,1000]:which.length>1?[2800,4100,6000]:[3000];
+  let left=which.length;
+  await Promise.all(which.map((k,i)=>spinReel(k,durs[i]).then(()=>musicReelStopped(--left))));
+  st.result=cur.map(i=>i.id);save();
+  spinning=0;lock(false);bulbsRun(false);musicStop();showResult();
   $('reels').classList.add('win');sWin();
 }
 function lock(on){$('spin').disabled=on;document.querySelectorAll('.re').forEach(b=>b.disabled=on||!st.result)}
@@ -361,7 +410,7 @@ $('spin').addEventListener('click',()=>spin([0,1,2]));
 document.querySelectorAll('.re').forEach(b=>b.addEventListener('click',()=>spin([+b.dataset.r])));
 $('lever').addEventListener('pointerdown',pull);
 $('lever').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pull()}});
-$('mute').addEventListener('click',()=>{st.muted=!st.muted;save();renderAll()});
+$('mute').addEventListener('click',()=>{st.muted=!st.muted;if(st.muted)musicStop(true);else if(spinning)musicStart();save();renderAll()});
 $('addWeek').addEventListener('click',()=>{const i=st.week.findIndex(x=>!x);
   if(i<0){$('toast').textContent='Week is full. Tap a day to clear it.';return}
   st.week[i]=[...st.result];save();renderWeek();renderList();$('toast').textContent=`Added to ${DAYS[i]}.`;[784,1047].forEach((f,j)=>tone(f,.08,'square',.05,j*.08))});
