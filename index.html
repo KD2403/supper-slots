@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Supper Slots prototype</title>
-<meta name="claude:search" content="A pixel-art arcade slot machine that picks dinner. Three reels spin to land on a carb, a vegetable and a protein, filtered by diet such as keto, gluten-free or vegan. Each reel can be re-spun on its own, and the result can be added to a weekly plan and a shopping list. Retro 16-bit look with chiptune sounds.">
+<meta name="claude:search" content="A pixel-art arcade slot machine that picks dinner. Three reels spin to land on a carb, a vegetable and a protein, filtered by diet such as keto, gluten-free or vegan. A fourth reel adds a flavor, and each plate comes with three quick cooking steps and a shareable picture card. Each reel can be re-spun on its own, and the result can be added to a weekly plan and a shopping list. Retro 16-bit look with chiptune sounds.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -42,6 +42,30 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .payline{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;background:var(--cab);opacity:.55;pointer-events:none}
 .reels.win .reel{animation:flash .18s steps(2) 5}
 @keyframes flash{50%{background:var(--gold)}}
+.flavrow{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;margin-top:14px;align-items:end}
+.flavrow b,.flavlbl{display:block;font:400 9px "Press Start 2P",monospace;color:var(--cream);margin-bottom:6px}
+.reels.flav{grid-template-columns:minmax(0,1fr);padding:5px}
+.fcell{height:var(--cell);display:flex;align-items:center;justify-content:center;gap:10px;color:var(--ink);font-size:19px;font-weight:600;line-height:1.05}
+.fcell img{width:40px;flex:none}
+.flavrow .re{min-height:76px}
+.steps li span,dialog p,dialog ul{font-family:system-ui,sans-serif}
+.steps{margin:0 0 14px;padding:0;list-style:none;counter-reset:s;display:grid;gap:8px;font-size:16px;line-height:1.35}
+.steps li{counter-increment:s;display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px}
+.steps li::before{content:counter(s);background:var(--cab);color:#fff;font:400 11px/26px "Press Start 2P",monospace;text-align:center;height:26px;border:2px solid var(--ink);line-height:24px}
+.wide{width:100%;margin-top:12px}
+dialog{border:4px solid var(--ink);background:var(--cream);color:var(--ink);padding:18px;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 8px 0 #061b1a}
+dialog::backdrop{background:rgba(6,27,26,.82)}
+dialog h2{font-size:16px;line-height:1.5;margin:0 0 8px}
+dialog p{margin:0 0 12px}
+dialog ul{margin:0 0 14px;padding-left:20px}
+.lockgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 14px}
+.lockgrid div{border:3px solid var(--ink);background:#fff;text-align:center;font-size:13px;line-height:1.15;padding:6px 2px}
+.lockgrid img{width:40px;display:block;margin:0 auto 4px}
+.buy{width:100%;min-height:58px;background:var(--gold);border:4px solid var(--ink);box-shadow:0 5px 0 #8d6a12;font-size:20px;font-weight:600;margin-bottom:12px}
+.txt{min-height:44px;padding:8px 12px;text-decoration:underline;font-size:15px}
+.small{font-size:14px}
+.cardimg{display:block;width:auto;max-width:100%;max-height:56vh;margin:0 auto 12px;border:3px solid var(--ink)}
+.ing{position:relative}.ing .lk{position:absolute;right:2px;top:2px;width:20px}
 .tags{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .tag{text-align:center}
 .tag b{display:block;font-family:"Press Start 2P";font-size:9px;letter-spacing:0;color:var(--cream);margin-bottom:6px}
@@ -120,6 +144,10 @@ summary{cursor:pointer;font-family:"Press Start 2P";font-size:11px;line-height:1
       <div class="tag"><b>VEG</b><button class="re" data-r="1" disabled>↻ Re-spin</button></div>
       <div class="tag"><b>PROTEIN</b><button class="re" data-r="2" disabled>↻ Re-spin</button></div>
     </div>
+    <div class="flavrow">
+      <div><b>FLAVOR</b><div class="reels flav" id="flav"><div class="reel"><div class="strip"></div></div></div></div>
+      <button class="re" data-r="3" aria-label="Re-spin flavor" disabled>↻ Re-spin</button>
+    </div>
     <button class="spin" id="spin">SPIN!</button>
     <div class="lever" id="lever" role="button" tabindex="0" aria-label="Pull lever to spin">
       <div class="slot"></div>
@@ -130,9 +158,11 @@ summary{cursor:pointer;font-family:"Press Start 2P";font-size:11px;line-height:1
   <div class="result" id="result" hidden>
     <h2 class="px">TONIGHT'S PLATE</h2>
     <p class="dish" id="dish"></p>
+    <ol class="steps" id="steps"></ol>
     <div class="row">
       <button class="btn" id="addWeek">+ Add to week</button>
       <button class="btn alt" id="addList">+ Shopping list</button>
+      <button class="btn alt" id="share">Share plate</button>
     </div>
     <p class="toast" id="toast" aria-live="polite"></p>
   </div>
@@ -140,6 +170,7 @@ summary{cursor:pointer;font-family:"Press Start 2P";font-size:11px;line-height:1
   <section>
     <h2>THIS WEEK</h2>
     <div class="week" id="week"></div>
+    <button class="btn wide" id="fillWeek"></button>
   </section>
 
   <section>
@@ -152,8 +183,25 @@ summary{cursor:pointer;font-family:"Press Start 2P";font-size:11px;line-height:1
     <div class="pick" id="pick"></div>
   </details>
 
-  <p class="note">Prototype. Pixel sprites are placeholders drawn in code, to be swapped for the final art.</p>
+  <p class="note">Prototype. Pixel sprites are placeholders drawn in code, to be swapped for the final art. The unlock is a demo and takes no payment.<br><button class="txt" id="relock" hidden>Reset the demo unlock</button></p>
 </main>
+
+<dialog id="unlock" aria-labelledby="unlockT">
+  <h2 id="unlockT">UNLOCK THE FULL MACHINE</h2>
+  <p id="unlockWhy"></p>
+  <div class="lockgrid" id="lockgrid"></div>
+  <ul><li>All 12 flavors on the reel</li><li>Plan all 7 days</li><li>Fill the whole week in one tap</li></ul>
+  <button class="buy" id="buy">Unlock for $1.99</button>
+  <p class="small">Pay once. No subscription. Spins and eating styles stay free.<br><strong>Demo: nothing is charged.</strong></p>
+  <button class="txt" id="unlockNo">Not now</button>
+</dialog>
+
+<dialog id="shareBox" aria-labelledby="shareT">
+  <h2 id="shareT">SHARE YOUR PLATE</h2>
+  <img class="cardimg" id="cardImg" alt="">
+  <div class="row"><button class="btn" id="shareGo">Share</button><button class="btn alt" id="shareSave">Save image</button><button class="txt" id="shareNo">Close</button></div>
+  <p class="toast" id="shareMsg" aria-live="polite"></p>
+</dialog>
 
 <script>
 {
@@ -209,7 +257,20 @@ tempeh:["..............","....bbbbbb....","...bbbbbbbb...","..ttcttttcbb..","..t
 chickpeas:["..............","..ee....ee....",".eeeb..eeeb...",".eeee..eeee...","..ee.ee..ee...","....eeeb......","....eeee..ee..",".ee..ee..eeeb.","eeeb....eeee..","eeee.....ee...",".ee..........."],
 lentils:bowl(["oOooOo","OooOoOoo","oOooOooOoOoo"],"n","K","w"),
 blackbeans:bowl(["KKnKKK","KKKKnKKK","KnKKKKKnKKKK"],"y","Y","w"),
-turkey:["..............","...bbbbbbb....","..bbtbbbbbbb..",".bbtbbbbbbbbb.",".bbbbbbbbbbbbw",".bbbbbbbbbbbww","..bbbbbbbbbb..","..wnnnnnnnnw..","...wwwwwwww..."]
+turkey:["..............","...bbbbbbb....","..bbtbbbbbbb..",".bbtbbbbbbbbb.",".bbbbbbbbbbbbw",".bbbbbbbbbbbww","..bbbbbbbbbb..","..wnnnnnnnnw..","...wwwwwwww..."],
+f_lemon:["..............","....yyyyyy....","..yyywyyyyyy..",".yywwyyyyyyyy.","yyywyyyyyyyyyy","yyyyyyyyyyyyYy",".yyyyyyyyyyYy.","..yyyyyyyYYy..","....YYYYYY...."],
+f_taco:["..............","....grgrlg....","..glyyyyyyrg..",".gyyyyyyyyyyl.",".yyyYyyyyYyyy.","yyyyyyyyyyyyyy","yyYyyyyYyyyyYy","yyyyyyyyyyyyyy",".YYYYYYYYYYYY."],
+f_soy:["......rr......","......rr......",".....KKKK.....",".....KKKK.....","....KKKKKK....","...KKwwwwKK...","...KKwrrwKK...","...KKwrrwKK...","...KKwwwwKK...","...KKKKKKKK...","...KKKKKKKK..."],
+f_basil:["......gg......",".....gGgg.....","....ggGggg....","....ggGggg....",".gg..gGgg.gg..","gGgg..GG.ggGg.","ggGgg.GGgGgg..",".ggGg.GGgGg...","..ggggGGgg....","......G.......","......G......."],
+f_curry:bowl(["yygyyy","yywyyoyy","yyoyyywyygyy"],"t","b","w"),
+f_teri:["......bb......","......bb......",".....BBBB.....","....BBBBBB....","...BBBBBBBB...","...yyyyyyyy...","...yBByyBBy...","...yyyyyyyy...","...BBBBBBBB...","...BBBBBBBB..."],
+f_butter:["..............","..............","..cccccccccc..",".cccccccccccy.",".yyyyyyyyyyyy.",".yyyyyyyyyyyy.",".yyyyyyyyyyyY.","nwwwwwwwwwwwwn",".nnnnnnnnnnnn."],
+f_pesto:["..............","...nnnnnnnn...","...nnnnnnnn...","....wwwwww....","...gGggGggg...","..ggwwwwwwgg..","..gGwGGGGwgG..","..ggwwwwwwgg..","..gggGggGggg..","...GGGGGGGG..."],
+f_bbq:["......r.......","......rr......","....r.rrr.....","...rr.rorr....","...rrrroorr...","..rrroooorrr..","..rrooyyoorr..","..rroyyyyorr..","...royyyyor...","....ryyyyr...."],
+f_harissa:["..........G...",".........GG...","........GGG...",".......rrrr...","......rrwrr...",".....rrwrr....","....rrrrr.....","...rrrrR......",".rrrrRR.......","rrRRR........."],
+f_miso:bowl(["tttgtt","ttwwtttt","ttgtttwwtttt"],"K","B","r"),
+f_chimi:["..............","...bbbbbbbb...","...bbbbbbbb...","....wwwwww....","...lglrglgl...","..glgglgrglg..","..lgrglglggl..","..gglglgglrg..","..lglrgglglg..","...GGGGGGGG..."],
+lock:["..............","....nnnnnn....","...nn....nn...","...nn....nn...","...nn....nn...","..yyyyyyyyyy..","..yyyyKKyyyy..","..yyyyKKyyyy..","..yyyyKKyyyy..","..YYYYYYYYYY.."]
 };
 function draw(rows){
   const N=16,g=[...Array(N)].map(()=>Array(N).fill(null));
@@ -237,6 +298,33 @@ const ING=[
  ['shrimp','Shrimp',2,'k f a'],['egg','Eggs',2,'k a'],['tofu','Tofu',2,'k'],['tempeh','Tempeh',2,'k'],
  ['chickpeas','Chickpeas',2,''],['lentils','Lentils',2,''],['blackbeans','Black beans',2,''],['turkey','Turkey',2,'k m a']
 ].map(([id,name,cat,t])=>({id,name,cat,tags:t.split(' '),img:draw(S[id])}));
+// Flavors: [id, name, tags, shopping line, finishing step, free?]
+ING.push(...[
+ ['f_lemon','Garlic lemon','k','Garlic, lemon, olive oil','sizzle sliced garlic in olive oil for 30 seconds and squeeze in the lemon',1],
+ ['f_taco','Taco spice','k','Chili powder, cumin, lime','warm oil with chili powder and cumin for 30 seconds and add a squeeze of lime',1],
+ ['f_soy','Soy ginger','k gl','Soy sauce, ginger, sesame oil','stir in soy sauce, grated ginger and a few drops of sesame oil',1],
+ ['f_basil','Thai basil','k gl','Thai basil, chili, soy sauce','stir in chili, soy sauce and a big handful of basil until it wilts',0],
+ ['f_curry','Coconut curry','k','Coconut milk, curry powder','simmer coconut milk with curry powder for 5 minutes',0],
+ ['f_teri','Teriyaki','gl','Soy sauce, mirin, brown sugar','bubble soy sauce, mirin and brown sugar until glossy',0],
+ ['f_butter','Garlic butter','k a','Butter, garlic, parsley','melt butter with garlic for a minute and stir in parsley',0],
+ ['f_pesto','Basil pesto','k a','Basil pesto','take the pan off the heat and stir in 2 spoonfuls of pesto',0],
+ ['f_bbq','Smoky BBQ','','Smoked paprika, tomato paste, brown sugar','simmer tomato paste, smoked paprika, brown sugar and a splash of water',0],
+ ['f_harissa','Harissa','k','Harissa paste, lemon','warm a spoonful of harissa with olive oil and lemon',0],
+ ['f_miso','Miso','k gl','Miso paste, spring onion','whisk miso with a little warm water and scatter with spring onion',0],
+ ['f_chimi','Chimichurri','k','Parsley, garlic, red wine vinegar','mix chopped parsley, garlic, red wine vinegar and olive oil',0]
+].map(([id,name,t,buy,how,free])=>({id,name,cat:3,tags:t.split(' '),buy,how,free,img:draw(S[id])})));
+const LOCK=draw(S.lock);
+const HOW={
+rice:'Simmer the rice, covered, until tender.',pasta:'Boil the pasta in salted water until just firm.',bread:'Slice and toast the bread.',potato:'Cube the potatoes and roast at 425°F / 220°C for about 35 minutes.',
+sweetpotato:'Cube the sweet potato and roast at 425°F / 220°C for about 30 minutes.',eggnoodles:'Boil the egg noodles by the packet time, then drain.',ricenoodles:'Soak or boil the rice noodles by the packet time, then drain.',quinoa:'Rinse the quinoa, then simmer, covered, for about 15 minutes.',
+tortilla:'Warm the tortillas in a dry pan.',couscous:'Cover the couscous with boiling water, rest 5 minutes, then fluff.',caulirice:'Fry the cauliflower rice in a hot pan for about 5 minutes.',lettuce:'Wash, dry and separate the lettuce leaves.',
+chicken:'Pan-fry the chicken until it reaches 165°F / 74°C inside.',beef:'Sear the steak to 145°F / 63°C inside, then rest it for 3 minutes.',pork:'Pan-fry the pork to 145°F / 63°C inside, then rest it for 3 minutes.',salmon:'Pan-fry the salmon until it flakes, 145°F / 63°C inside.',
+shrimp:'Fry the shrimp until pink and opaque, 2 to 3 minutes.',egg:'Fry the eggs until the whites and yolks are set.',tofu:'Press and cube the tofu, then fry until golden.',tempeh:'Slice the tempeh and fry until browned on both sides.',
+chickpeas:'Drain canned chickpeas and fry until lightly crisp.',lentils:'Drain canned lentils and warm them through.',blackbeans:'Drain canned black beans and warm them through.',turkey:'Pan-fry the turkey until it reaches 165°F / 74°C inside.'};
+const VEGMIN={broccoli:5,carrot:8,spinach:2,tomato:4,pepper:6,mushroom:7,zucchini:5,eggplant:10,corn:5,peas:3,cabbage:6,asparagus:5};
+const stepsFor=([a,b,c,f])=>[HOW[a],HOW[c],`Cook the ${BY[b].name.toLowerCase()} for about ${VEGMIN[b]} minutes. For the flavor, ${BY[f].how}. Spoon it over everything.`];
+const dishName=([a,b,c,f])=>`${BY[f].name} ${BY[c].name.toLowerCase()} with ${BY[b].name.toLowerCase()} and ${BY[a].name.toLowerCase()}`;
+const FREE_DAYS=3;
 const BY=Object.fromEntries(ING.map(i=>[i.id,i]));
 const DIETS=[
  ['keto','Keto',i=>i.tags.includes('k')],
@@ -249,12 +337,13 @@ const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 
 /* ---------- state ---------- */
 let saved={};try{saved=JSON.parse(localStorage.getItem('supperslots')||'{}')}catch(e){}
-const st=Object.assign({diets:[],skip:[],result:null,week:Array(7).fill(null),list:[],muted:false},saved,window.claude?.hot?.data||{});
+const st=Object.assign({diets:[],skip:[],result:null,week:Array(7).fill(null),list:[],muted:false,pro:false},saved,window.claude?.hot?.data||{});
 const save=()=>{try{localStorage.setItem('supperslots',JSON.stringify(st))}catch(e){}};
 window.claude?.hot?.snapshot?.(()=>st);
 const $=id=>document.getElementById(id);
 const allowed=i=>!st.skip.includes(i.id)&&st.diets.every(d=>DIETS.find(x=>x[0]===d)[2](i));
-const pool=c=>ING.filter(i=>i.cat===c&&allowed(i));
+const locked=i=>i.cat===3&&!i.free&&!st.pro;
+const pool=c=>ING.filter(i=>i.cat===c&&allowed(i)&&!locked(i));
 
 /* ---------- sound (WebAudio chiptune) ---------- */
 let ac,noiseBuf;
@@ -318,18 +407,18 @@ function musicReelStopped(left){if(!mus)return;mus.trans+=2;mus.tempo+=14;if(lef
 /* ---------- reels ---------- */
 const reelEls=[...document.querySelectorAll('.reel')],strips=reelEls.map(r=>r.querySelector('.strip'));
 let cell=90,spinning=0;
-const cur=[null,null,null];
-const cellHTML=i=>`<div class="cell"><img src="${i.img}" alt="${i.name}"></div>`;
+const cur=[null,null,null,null],FCELL=58;
+const ch=k=>k===3?FCELL:cell,wh=k=>k===3?FCELL:Math.round(cell*1.7);
+const cellHTML=i=>i.cat===3?`<div class="fcell"><img src="${i.img}" alt=""><span>${i.name}</span></div>`:`<div class="cell"><img src="${i.img}" alt="${i.name}"></div>`;
 function measure(){
   cell=Math.round(reelEls[0].clientWidth);
-  $('reels').style.setProperty('--cell',cell+'px');$('reels').style.setProperty('--win',Math.round(cell*1.7)+'px');
-  reelEls.forEach(r=>r.style.setProperty('--cell',cell+'px'));
+  reelEls.forEach((r,k)=>{r.style.setProperty('--cell',ch(k)+'px');r.style.setProperty('--win',wh(k)+'px')});
   strips.forEach((s,k)=>{if(!spinning)place(k,cur[k])});
 }
-const center=idx=>-(idx*cell-(cell*1.7-cell)/2);
-function place(k,item){strips[k].innerHTML=[pick(k),item,pick(k)].map(cellHTML).join('');strips[k].style.transform=`translateY(${center(1)}px)`}
+const center=(idx,k)=>-(idx*ch(k)-(wh(k)-ch(k))/2);
+function place(k,item){strips[k].innerHTML=[pick(k),item,pick(k)].map(cellHTML).join('');strips[k].style.transform=`translateY(${center(1,k)}px)`}
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
-function pick(k,not){const p=pool(k);const q=p.length>1&&not?p.filter(i=>i.id!==not):p;return rnd(q.length?q:ING.filter(i=>i.cat===k))}
+function pick(k,not){const p=pool(k);const q=p.length>1&&not?p.filter(i=>i.id!==not):p;return rnd(q.length?q:ING.filter(i=>i.cat===k&&!locked(i)))}
 // fast cruise, then a long, teasing slowdown with a little bounce at the end
 const easeSpin=t=>{const c=1.2;return 1+(c+1)*Math.pow(t-1,3)+c*Math.pow(t-1,2)};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -341,13 +430,13 @@ function spinReel(k,dur){
     for(let i=0;i<n;i++)seq.push(pick(k));
     seq.push(target,pick(k));
     strips[k].innerHTML=seq.map(cellHTML).join('');
-    const from=center(1),to=center(seq.length-2);
+    const from=center(1,k),to=center(seq.length-2,k);
     let t0=null,last=-1;
     reelEls[k].classList.toggle('blur',!reduce);
     const step=ts=>{
       t0??=ts;const t=Math.min(1,(ts-t0)/dur);const y=from+(to-from)*easeSpin(t);
       strips[k].style.transform=`translateY(${y}px)`;
-      const ci=Math.floor(-y/cell);if(ci!==last){last=ci;if(t<.95)sTick()}
+      const ci=Math.floor(-y/ch(k));if(ci!==last){last=ci;if(t<.95)sTick()}
       if(t>.6)reelEls[k].classList.remove('blur');
       if(t<1)requestAnimationFrame(step);else{cur[k]=target;sStop(k);place(k,target);done()}
     };
@@ -359,29 +448,31 @@ function bulbsRun(on){
   if(on){let i=0;bulbsRun.iv=setInterval(()=>{b.forEach((x,j)=>x.classList.toggle('on',(j+i)%3===0));i++},90)}
   else b.forEach(x=>x.classList.add('on'));
 }
+const wins=[$('reels'),$('flav')];
 async function spin(which){
   if(spinning)return;
-  for(const k of which)if(!pool(k).length){toast(`No ${['carbs','veg','proteins'][k]} left with these filters. Loosen a diet or un-skip something.`);return}
-  spinning=1;lock(true);bulbsRun(true);$('reels').classList.remove('win');musicStart();
+  for(const k of which)if(!pool(k).length){toast(`No ${['carbs','veg','proteins','flavors'][k]} left with these filters. Loosen a diet or un-skip something.`);return}
+  spinning=1;lock(true);bulbsRun(true);wins.forEach(e=>e.classList.remove('win'));musicStart();
   // full spin: about 6 seconds, reels stop one after another; single re-spin: about 3 seconds
-  const durs=reduce?[600,800,1000]:which.length>1?[2800,4100,6000]:[3000];
+  const durs=reduce?[600,700,800,1000]:which.length>1?[2400,3500,4700,6000]:[3000];
   let left=which.length;
   await Promise.all(which.map((k,i)=>spinReel(k,durs[i]).then(()=>musicReelStopped(--left))));
   st.result=cur.map(i=>i.id);save();
   spinning=0;lock(false);bulbsRun(false);musicStop();showResult();
-  $('reels').classList.add('win');sWin();
+  wins.forEach(e=>e.classList.add('win'));sWin();
 }
 function lock(on){$('spin').disabled=on;document.querySelectorAll('.re').forEach(b=>b.disabled=on||!st.result)}
 function pull(){
   if(spinning)return;const L=$('lever');L.classList.add('pulled');sPull();
-  setTimeout(()=>L.classList.remove('pulled'),220);spin([0,1,2]);
+  setTimeout(()=>L.classList.remove('pulled'),220);spin([0,1,2,3]);
 }
 
 /* ---------- ui ---------- */
-function toast(m){$('result').hidden=false;if(!st.result)$('dish').textContent='';$('toast').textContent=m}
+function toast(m){$('result').hidden=false;$('toast').textContent=m}
 function showResult(){
-  if(!st.result)return;const [a,b,c]=st.result.map(id=>BY[id]);
-  $('result').hidden=false;$('dish').textContent=`${c.name} with ${b.name.toLowerCase()} and ${a.name.toLowerCase()}`;$('toast').textContent='';
+  if(!st.result)return;
+  $('result').hidden=false;$('dish').textContent=dishName(st.result);$('toast').textContent='';
+  $('steps').innerHTML=stepsFor(st.result).map(x=>`<li><span>${x}</span></li>`).join('');
 }
 function renderDiets(){
   $('diets').innerHTML=DIETS.map(([id,n])=>`<button class="chip" data-d="${id}" aria-pressed="${st.diets.includes(id)}">${n}</button>`).join('');
@@ -392,34 +483,97 @@ function renderWeek(){
 function renderList(){
   const counts={};st.week.flat().filter(Boolean).concat(st.list).forEach(id=>counts[id]=(counts[id]||0)+1);
   const ids=Object.keys(counts);st.done=st.done||[];
-  $('list').innerHTML=ids.length?ids.sort((a,b)=>BY[a].cat-BY[b].cat).map(id=>`<li class="${st.done.includes(id)?'done':''}"><img src="${BY[id].img}" alt=""><span>${BY[id].name}${counts[id]>1?' ×'+counts[id]:''}</span><input type="checkbox" data-done="${id}" aria-label="Got ${BY[id].name}" ${st.done.includes(id)?'checked':''}></li>`).join(''):'<p class="empty">Spin a plate and add it to the week. Ingredients land here.</p>';
+  $('list').innerHTML=ids.length?ids.sort((a,b)=>BY[a].cat-BY[b].cat).map(id=>`<li class="${st.done.includes(id)?'done':''}"><img src="${BY[id].img}" alt=""><span>${BY[id].buy||BY[id].name}${counts[id]>1?' ×'+counts[id]:''}</span><input type="checkbox" data-done="${id}" aria-label="Got ${BY[id].name}" ${st.done.includes(id)?'checked':''}></li>`).join(''):'<p class="empty">Spin a plate and add it to the week. Ingredients land here.</p>';
 }
 function renderPick(){
-  $('pick').innerHTML=['Carbs','Veg','Proteins'].map((h,c)=>`<h3>${h}</h3><div class="grid">${ING.filter(i=>i.cat===c).map(i=>{
+  $('pick').innerHTML=['Carbs','Veg','Proteins','Flavors'].map((h,c)=>`<h3>${h}</h3><div class="grid">${ING.filter(i=>i.cat===c).map(i=>{
     const dietOut=!st.diets.every(d=>DIETS.find(x=>x[0]===d)[2](i));
+    if(locked(i))return `<button class="ing" data-locked="${i.name}" aria-label="${i.name}, locked"><img src="${i.img}" alt=""><img class="lk" src="${LOCK}" alt="">${i.name}</button>`;
     return `<button class="ing" data-skip="${i.id}" aria-pressed="${st.skip.includes(i.id)}" ${dietOut?'disabled title="Not in your eating style"':''}><img src="${i.img}" alt="">${i.name}</button>`}).join('')}</div>`).join('');
 }
-function renderAll(){renderDiets();renderWeek();renderList();renderPick();$('mute').textContent=st.muted?'×':'♪';$('mute').setAttribute('aria-label',st.muted?'Sound off':'Sound on')}
+function renderPro(){
+  $('fillWeek').textContent=st.pro?'Spin the whole week':'Spin the whole week (full version)';$('relock').hidden=!st.pro;
+}
+function openUnlock(why){
+  $('unlockWhy').textContent=why;
+  $('lockgrid').innerHTML=ING.filter(i=>i.cat===3&&!i.free).map(i=>`<div><img src="${i.img}" alt="">${i.name}</div>`).join('');
+  $('unlock').showModal();$('unlock').scrollTop=0;
+}
+/* ---------- share card (1080 x 1350) ---------- */
+let cardBlob=null;
+async function makeCard(r){
+  try{await Promise.all([document.fonts.load('40px "Press Start 2P"'),document.fonts.load('600 60px "Pixelify Sans"')])}catch(e){}
+  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+  x.fillStyle='#0f3b3a';x.fillRect(0,0,W,H);x.fillStyle='#134a48';
+  for(let i=0;i<W;i+=60)for(let j=0;j<H;j+=60)if((i+j)/60%2)x.fillRect(i,j,60,60);
+  const box=(X,Y,w,h,c,b=12)=>{x.fillStyle='#2b1b2e';x.fillRect(X,Y,w,h);x.fillStyle=c;x.fillRect(X+b,Y+b,w-2*b,h-2*b)};
+  box(70,70,940,1210,'#e2453a');box(70,70,940,190,'#fff2d6');
+  x.textAlign='center';x.textBaseline='middle';x.font='54px "Press Start 2P",monospace';
+  x.fillStyle='#2b1b2e';x.fillText("TONIGHT'S",546,136);x.fillText('PLATE',546,206);x.fillStyle='#e2453a';x.fillText("TONIGHT'S",540,130);x.fillText('PLATE',540,200);
+  const im=await Promise.all(r.map(id=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=BY[id].img})));
+  [0,1,2].forEach(k=>{const X=115+k*290;box(X,305,270,310,'#fff2d6');x.drawImage(im[k],X+23,348,224,224)});
+  box(115,645,850,150,'#f7c948');x.font='600 64px "Pixelify Sans",sans-serif';
+  const fw=x.measureText(BY[r[3]].name).width,fx=540-(fw+130)/2;x.drawImage(im[3],fx,664,112,112);
+  x.fillStyle='#2b1b2e';x.textAlign='left';x.fillText(BY[r[3]].name,fx+130,722);x.textAlign='center';
+  box(115,825,850,320,'#fff2d6');x.fillStyle='#2b1b2e';x.font='600 58px "Pixelify Sans",sans-serif';
+  const lines=[];let l='';for(const w of dishName(r).split(' ')){if(l&&x.measureText(l+' '+w).width>760){lines.push(l);l=w}else l=l?l+' '+w:w}lines.push(l);
+  lines.forEach((t,i)=>x.fillText(t,540,985+(i-(lines.length-1)/2)*70));
+  x.fillStyle='#fff2d6';x.font='34px "Press Start 2P",monospace';x.fillText('SUPPER SLOTS',540,1208);
+  return new Promise(ok=>cv.toBlob(ok,'image/png'));
+}
+async function openShare(){
+  const r=[...st.result];cardBlob=await makeCard(r);
+  if($('cardImg').src)URL.revokeObjectURL($('cardImg').src);
+  $('cardImg').src=URL.createObjectURL(cardBlob);$('cardImg').alt=dishName(r);$('shareMsg').textContent='';$('shareBox').showModal();
+}
+function saveCard(){
+  const a=document.createElement('a');a.href=$('cardImg').src;a.download='tonights-plate.png';a.click();
+  $('shareMsg').textContent='On iPhone you can also press and hold the picture to save it.';
+}
+function renderAll(){renderPro();renderDiets();renderWeek();renderList();renderPick();$('mute').textContent=st.muted?'×':'♪';$('mute').setAttribute('aria-label',st.muted?'Sound off':'Sound on')}
 
 $('bulbs').innerHTML='<i></i>'.repeat(12);bulbsRun(false);
 $('diets').addEventListener('click',e=>{const d=e.target.closest('[data-d]')?.dataset.d;if(!d)return;
   st.diets=st.diets.includes(d)?st.diets.filter(x=>x!==d):[...st.diets,d];tone(660,.05);save();renderDiets();renderPick()});
-$('pick').addEventListener('click',e=>{const id=e.target.closest('[data-skip]')?.dataset.skip;if(!id)return;
+$('pick').addEventListener('click',e=>{const L=e.target.closest('[data-locked]');if(L){openUnlock(`${L.dataset.locked} is one of 9 extra flavors.`);return}
+  const id=e.target.closest('[data-skip]')?.dataset.skip;if(!id)return;
   st.skip=st.skip.includes(id)?st.skip.filter(x=>x!==id):[...st.skip,id];tone(440,.04);save();renderPick()});
-$('spin').addEventListener('click',()=>spin([0,1,2]));
+$('spin').addEventListener('click',()=>spin([0,1,2,3]));
 document.querySelectorAll('.re').forEach(b=>b.addEventListener('click',()=>spin([+b.dataset.r])));
 $('lever').addEventListener('pointerdown',pull);
 $('lever').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pull()}});
 $('mute').addEventListener('click',()=>{st.muted=!st.muted;if(st.muted)musicStop(true);else if(spinning)musicStart();save();renderAll()});
 $('addWeek').addEventListener('click',()=>{const i=st.week.findIndex(x=>!x);
   if(i<0){$('toast').textContent='Week is full. Tap a day to clear it.';return}
+  if(!st.pro&&st.week.filter(Boolean).length>=FREE_DAYS){openUnlock(`You have ${FREE_DAYS} dinners planned. Unlock to plan all 7 days.`);return}
   st.week[i]=[...st.result];save();renderWeek();renderList();$('toast').textContent=`Added to ${DAYS[i]}.`;[784,1047].forEach((f,j)=>tone(f,.08,'square',.05,j*.08))});
 $('addList').addEventListener('click',()=>{st.list.push(...st.result);save();renderList();$('toast').textContent='Added to shopping list.';tone(880,.08)});
 $('week').addEventListener('click',e=>{const d=e.target.closest('[data-day]');if(!d||!st.week[d.dataset.day])return;st.week[d.dataset.day]=null;save();renderWeek();renderList()});
 $('list').addEventListener('change',e=>{const id=e.target.dataset.done;if(!id)return;st.done=e.target.checked?[...st.done,id]:st.done.filter(x=>x!==id);save();renderList()});
 
+$('fillWeek').addEventListener('click',()=>{
+  if(!st.pro){openUnlock('Fill every empty day with one tap.');return}
+  if(st.week.every(Boolean)){$('fillWeek').textContent='Week is full. Tap a day to clear it';setTimeout(renderPro,2500);return}
+  const bad=[0,1,2,3].find(k=>!pool(k).length);if(bad!==undefined){$('fillWeek').textContent='Nothing fits these filters';setTimeout(renderPro,2500);return}
+  st.week.forEach((m,i)=>{if(!m)st.week[i]=[0,1,2,3].map(k=>pick(k,st.week[i-1]?.[k]).id)});
+  save();renderWeek();renderList();sWin();
+});
+$('buy').addEventListener('click',()=>{st.pro=true;save();$('unlock').close();renderAll();sWin()});
+$('unlockNo').addEventListener('click',()=>$('unlock').close());
+$('relock').addEventListener('click',()=>{st.pro=false;save();renderAll()});
+$('share').addEventListener('click',openShare);
+$('shareNo').addEventListener('click',()=>$('shareBox').close());
+$('shareSave').addEventListener('click',saveCard);
+$('shareGo').addEventListener('click',async()=>{
+  const f=new File([cardBlob],'tonights-plate.png',{type:'image/png'});
+  if(!navigator.canShare?.({files:[f]})){saveCard();return}
+  try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')$('shareMsg').textContent='Sharing did not work here. Use Save image.'}
+});
+
+// plates saved before the flavor reel existed have 3 parts: give the current one a flavor
+if(st.result&&!st.result[3]){st.result[3]=pick(3).id;save()}
 renderAll();
-for(let k=0;k<3;k++)cur[k]=st.result?BY[st.result[k]]:pick(k);
+for(let k=0;k<4;k++)cur[k]=st.result?BY[st.result[k]]:pick(k);
 const ro=new ResizeObserver(measure);ro.observe($('reels'));measure();
 if(st.result){showResult();lock(false)}
 }
