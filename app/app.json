@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Supper Slots",
+    "slug": "supper-slots",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.kd2403.supperslots",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.kd2403.supperslots",
+      "adaptiveIcon": {
+        "backgroundColor": "#e2453a",
+        "foregroundImage": "./assets/adaptive.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-font",
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 180,
+          "backgroundColor": "#0f3b3a"
+        }
+      ],
+      "expo-iap"
+    ],
+    "scheme": "supperslots",
+    "backgroundColor": "#0f3b3a",
+    "experiments": {
+      "baseUrl": "/supper-slots/preview"
+    }
+  }
+}
