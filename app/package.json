@@ -1,5 +1,5 @@
 {
-  "name": "supper-slots",
+  "name": "hangry-goblin",
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
@@ -15,6 +15,7 @@
     "expo-iap": "^6.8.0",
     "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
+    "expo-keep-awake": "~58.0.4",
     "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",

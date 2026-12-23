@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Animated, Image, StyleSheet, View } from 'react-native';
+import { Animated, Image, View } from 'react-native';
 import type { Item } from './data';
-import { C, T } from './theme';
+import { makeStyles, T } from './theme';
 
 // The strip is a ring of N symbols that scrolls round and round, so a long spin needs no more views than a short one.
 const N = 12;
@@ -13,9 +13,10 @@ export type Spin = { key: number; target: Item; ms: number };
 /** Fast cruise, a long teasing slowdown, then a roll back into place. */
 const easeSpin = (t: number) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 
-type Props = { start: Item; filler: () => Item; spin: Spin | null; cell: number; height: number; wide?: boolean; onStop: () => void };
+type Props = { start: Item; filler: () => Item; spin: Spin | null; cell: number; height: number; wide?: boolean; big?: boolean; onStop: () => void };
 
-export const Reel = memo(function Reel({ start, filler, spin, cell, height, wide, onStop }: Props) {
+export const Reel = memo(function Reel({ start, filler, spin, cell, height, wide, big, onStop }: Props) {
+  const s = useS();
   const [ring, setRing] = useState<Item[]>(() => Array.from({ length: N }, (_, i) => (i === 1 ? start : filler())));
   const [pos] = useState(() => new Animated.Value(0));
   const at = useRef(0); // ring index at the top of the window
@@ -50,8 +51,8 @@ export const Reel = memo(function Reel({ start, filler, spin, cell, height, wide
       <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: (height - cell) / 2 - cell, transform: [{ translateY: y }] }}>
         {[...ring, ...ring.slice(0, SHOWN)].map((x, i) => (
           <View key={i} style={[s.cell, { height: cell }]}>
-            <Image source={x.img} style={wide ? { width: Math.min(40, cell - 10), height: Math.min(40, cell - 10) } : { width: cell * 0.78, height: cell * 0.78 }} fadeDuration={0} />
-            {wide && <T kind="bold" numberOfLines={2} maxFontSizeMultiplier={1} style={[s.name, x.name.length > 12 && { fontSize: 15, lineHeight: 17 }]}>{x.name}</T>}
+            <Image source={x.img} style={wide ? { width: Math.min(big ? 54 : 40, cell - 10), height: Math.min(big ? 54 : 40, cell - 10) } : { width: cell * 0.78, height: cell * 0.78 }} fadeDuration={0} />
+            {wide && <T kind="bold" numberOfLines={2} maxFontSizeMultiplier={1} style={[s.name, big ? { fontSize: 24, lineHeight: 28 } : x.name.length > 12 && { fontSize: 15, lineHeight: 17 }]}>{x.name}</T>}
           </View>
         ))}
       </Animated.View>
@@ -61,9 +62,9 @@ export const Reel = memo(function Reel({ start, filler, spin, cell, height, wide
   );
 });
 
-const s = StyleSheet.create({
+const useS = makeStyles((C) => ({
   window: { flex: 1, overflow: 'hidden', backgroundColor: C.cream },
   cell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4 },
   name: { fontSize: 19, flexShrink: 1 },
   edge: { position: 'absolute', left: 0, right: 0, height: 8, backgroundColor: C.shade, opacity: 0.6 },
-});
+}));

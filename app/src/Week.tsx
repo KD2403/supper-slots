@@ -1,12 +1,12 @@
 // Everything under the machine that belongs to this week: the basket, the dinners cooked from it, and the shopping list.
 import { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { Badges } from './PlateSheet';
 import { BY, decksOf, dishName, type Item } from './data';
 import { type Basket, basketPool, foodPool, MAX_DINNERS, newBasket, pick, planDinners, type Rules, shoppingList, spoilsSoon } from './plan';
 import { play } from './sound';
 import type { State } from './store';
-import { Btn, C, H, T } from './theme';
+import { Btn, H, makeStyles, T, useTheme } from './theme';
 
 const PLAN = 5;
 const toggle = <X,>(a: X[], x: X) => (a.includes(x) ? a.filter((y) => y !== x) : [...a, x]);
@@ -14,6 +14,8 @@ const toggle = <X,>(a: X[], x: X) => (a.includes(x) ? a.filter((y) => y !== x) :
 type Props = { st: State; width: number; busy: boolean; still: boolean; update: (fn: (s: State) => Partial<State>) => void; onCooked: (index: number) => void };
 
 export function Week({ st, width, busy, still, update, onCooked }: Props) {
+  const s = useS();
+  const { C } = useTheme();
   const [ask, setAsk] = useState<'basket' | 'week' | null>(null);
   const [msg, setMsg] = useState('');
   // While the basket is being dealt: what each tile shows, and how many have settled.
@@ -95,8 +97,8 @@ export function Week({ st, width, busy, still, update, onCooked }: Props) {
       {!!msg && <T kind="plain" accessibilityLiveRegion="polite" style={[s.light, { marginTop: 10 }]}>{msg}</T>}
       {basket && !deal && (
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: st.fromBasket }} disabled={busy} onPress={() => { update((x) => ({ fromBasket: !x.fromBasket })); play('blip'); }} style={s.only}>
-          <View style={[s.box, st.fromBasket && { backgroundColor: C.teal }]}>{st.fromBasket && <T kind="plain" maxFontSizeMultiplier={1} style={s.tickText}>✓</T>}</View>
-          <T kind="plain" style={{ flex: 1, color: C.cream }}>The machine only uses my basket</T>
+          <View style={[s.box, st.fromBasket && { backgroundColor: C.main }]}>{st.fromBasket && <T kind="plain" maxFontSizeMultiplier={1} style={s.tickText}>✓</T>}</View>
+          <T kind="plain" style={{ flex: 1, color: C.onBg }}>The machine only uses my basket</T>
         </Pressable>
       )}
 
@@ -124,7 +126,7 @@ export function Week({ st, width, busy, still, update, onCooked }: Props) {
           <Pressable key={i.id} accessibilityRole="checkbox" accessibilityState={{ checked: done }} style={s.item} onPress={() => update((x) => ({ done: toggle(x.done, i.id) }))}>
             <Image source={i.img} style={{ width: 34, height: 34 }} />
             <T kind="plain" style={[{ flex: 1 }, done && { textDecorationLine: 'line-through', opacity: 0.55 }]}>{i.buy ?? i.name}</T>
-            <View style={[s.box, done && { backgroundColor: C.teal }]}>{done && <T kind="plain" maxFontSizeMultiplier={1} style={s.tickText}>✓</T>}</View>
+            <View style={[s.box, done && { backgroundColor: C.main }]}>{done && <T kind="plain" maxFontSizeMultiplier={1} style={s.tickText}>✓</T>}</View>
           </Pressable>
         );
       })}
@@ -137,6 +139,7 @@ export function Week({ st, width, busy, still, update, onCooked }: Props) {
 }
 
 function Confirm({ text, yes, no, onYes, onNo }: { text: string; yes: string; no: string; onYes: () => void; onNo: () => void }) {
+  const s = useS();
   return (
     <View style={[s.dinner, { marginTop: 12 }]}>
       <T kind="plain" style={{ lineHeight: 22 }}>{text}</T>
@@ -145,17 +148,17 @@ function Confirm({ text, yes, no, onYes, onNo }: { text: string; yes: string; no
   );
 }
 
-const s = StyleSheet.create({
-  light: { color: C.cream, lineHeight: 22 },
+const useS = makeStyles((C) => ({
+  light: { color: C.onBg, lineHeight: 22 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tile: { minHeight: 98, alignItems: 'center', paddingTop: 6, paddingBottom: 18, paddingHorizontal: 1, backgroundColor: C.cream, borderWidth: 3, borderColor: C.ink },
-  tick: { position: 'absolute', right: -3, top: -3, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: C.teal, borderWidth: 3, borderColor: C.ink },
+  tick: { position: 'absolute', right: -3, top: -3, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: C.main, borderWidth: 3, borderColor: C.ink },
   tickText: { color: '#fff', fontWeight: '700', fontSize: 14, lineHeight: 18 },
-  first: { position: 'absolute', left: 0, right: 0, bottom: 0, fontSize: 12, lineHeight: 16, textAlign: 'center', color: '#fff', backgroundColor: C.cabDark },
+  first: { position: 'absolute', left: 0, right: 0, bottom: 0, fontSize: 12, lineHeight: 16, textAlign: 'center', color: '#fff', backgroundColor: C.mode },
   btns: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   only: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginTop: 8 },
   box: { width: 26, height: 26, borderWidth: 3, borderColor: C.ink, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   dinner: { padding: 10, marginBottom: 8, backgroundColor: C.cream, borderWidth: 3, borderBottomWidth: 7, borderColor: C.ink },
   x: { width: 44, height: 44, marginTop: -4, marginRight: -4, alignItems: 'center', justifyContent: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 6, backgroundColor: C.cream, borderWidth: 3, borderColor: C.ink },
-});
+}));

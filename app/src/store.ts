@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BY, DIETS, type DietId, type Mode, MODES, type Plate } from './data';
 import type { Basket, Dinner } from './plan';
+import { owns, PRODUCTS, type ThemeId, THEMES } from './themes';
 
 /** A dish the player made. `photo` is a stored photo name, see photos.ts. */
 export type Cooked = { id: string; plate: Plate; name: string; photo: string | null; at: number };
@@ -20,12 +21,14 @@ export type State = {
   done: string[];
   cookbook: Cooked[];
   muted: boolean;
-  pro: boolean;
+  theme: ThemeId;
+  /** Store products bought. */
+  owned: string[];
 };
 
 const KEY = 'supperslots.v1';
 export const EMPTY: State = {
-  diets: [], skip: [], mode: 'flavor', result: null, basket: null, fromBasket: false, dinners: [], done: [], cookbook: [], muted: false, pro: false,
+  diets: [], skip: [], mode: 'flavor', result: null, basket: null, fromBasket: false, dinners: [], done: [], cookbook: [], muted: false, theme: 'classic', owned: [],
 };
 
 const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
@@ -44,6 +47,7 @@ export function clean(raw: any): State {
   const items = ids(raw.basket?.items);
   const basket = [0, 1, 2].every((c) => items.some((id) => BY[id].cat === c)) ? { items, have: ids(raw.basket.have).filter((id) => items.includes(id)) } : null;
   const dinners = raw.dinners ? arr(raw.dinners) : arr(raw.week).map((p) => ({ plate: p, cooked: false }));
+  const owned = arr(raw.owned).filter((p) => PRODUCTS.includes(p));
   return {
     diets: arr(raw.diets).filter((id) => DIETS.some((d) => d.id === id)),
     skip: ids(raw.skip),
@@ -58,7 +62,8 @@ export function clean(raw: any): State {
       return p ? [{ id: String(c.id), plate: p, name: String(c.name ?? ''), photo: typeof c.photo === 'string' ? c.photo : null, at: Number(c.at) || 0 }] : [];
     }),
     muted: !!raw.muted,
-    pro: !!raw.pro,
+    owned,
+    theme: THEMES.find((t) => t.id === raw.theme && owns(owned, t))?.id ?? 'classic',
   };
 }
 

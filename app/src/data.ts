@@ -18,12 +18,11 @@ export type Item = {
   buy?: string;
   /** Flavors: one line on how to make it. */
   how?: string;
-  /** Flavors: part of the free version. */
-  free?: boolean;
   /** Styles: how the dish name ends. */
   as?: string;
 };
 
+// Plate codes store positions in this list: only add at the end of a reel or deck, never reorder or remove.
 export const ITEMS: Item[] = [
   { id: "rice", name: "Rice", cat: 0, tags: [], img: require('../assets/sprites/rice.png') },
   { id: "pasta", name: "Pasta", cat: 0, tags: ["gl"], img: require('../assets/sprites/pasta.png') },
@@ -61,40 +60,40 @@ export const ITEMS: Item[] = [
   { id: "lentils", name: "Lentils", cat: 2, tags: [], img: require('../assets/sprites/lentils.png') },
   { id: "blackbeans", name: "Black beans", cat: 2, tags: [], img: require('../assets/sprites/blackbeans.png') },
   { id: "turkey", name: "Turkey", cat: 2, tags: ["k", "m", "a"], img: require('../assets/sprites/turkey.png'), keep: 2 },
-  { id: "f_lemon", name: "Garlic lemon", cat: 3, deck: 'flavor', tags: ["k"], img: require('../assets/sprites/f_lemon.png'), free: true,
+  { id: "f_lemon", name: "Garlic lemon", cat: 3, deck: 'flavor', tags: ["k"], img: require('../assets/sprites/f_lemon.png'),
     buy: "Garlic, lemon, olive oil",
     how: "sizzle sliced garlic in olive oil for 30 seconds and squeeze in the lemon" },
-  { id: "f_taco", name: "Taco spice", cat: 3, deck: 'flavor', tags: ["k"], img: require('../assets/sprites/f_taco.png'), free: true,
+  { id: "f_taco", name: "Taco spice", cat: 3, deck: 'flavor', tags: ["k"], img: require('../assets/sprites/f_taco.png'),
     buy: "Chili powder, cumin, lime",
     how: "warm oil with chili powder and cumin for 30 seconds and add a squeeze of lime" },
-  { id: "f_soy", name: "Soy ginger", cat: 3, deck: 'flavor', tags: ["k", "gl"], img: require('../assets/sprites/f_soy.png'), free: true,
+  { id: "f_soy", name: "Soy ginger", cat: 3, deck: 'flavor', tags: ["k", "gl"], img: require('../assets/sprites/f_soy.png'),
     buy: "Soy sauce, ginger, sesame oil",
     how: "stir in soy sauce, grated ginger and a few drops of sesame oil" },
-  { id: "f_basil", name: "Thai basil", cat: 3, deck: 'flavor', tags: ["k", "gl"], img: require('../assets/sprites/f_basil.png'), free: false,
+  { id: "f_basil", name: "Thai basil", cat: 3, deck: 'flavor', tags: ["k", "gl"], img: require('../assets/sprites/f_basil.png'),
     buy: "Thai basil, chili, soy sauce",
     how: "stir in chili, soy sauce and a big handful of basil until it wilts" },
-  { id: "f_curry", name: "Coconut curry", cat: 3, deck: 'flavor', tags: ["k"], img: require('../assets/sprites/f_curry.png'), free: false,
+  { id: "f_curry", name: "Coconut curry", cat: 3, deck: 'flavor', tags: ["k"], img: require('../assets/sprites/f_curry.png'),
     buy: "Coconut milk, curry powder",
     how: "simmer coconut milk with curry powder for 5 minutes" },
-  { id: "f_teri", name: "Teriyaki", cat: 3, deck: 'flavor', tags: ["gl"], img: require('../assets/sprites/f_teri.png'), free: false,
+  { id: "f_teri", name: "Teriyaki", cat: 3, deck: 'flavor', tags: ["gl"], img: require('../assets/sprites/f_teri.png'),
     buy: "Soy sauce, mirin, brown sugar",
     how: "bubble soy sauce, mirin and brown sugar until glossy" },
-  { id: "f_butter", name: "Garlic butter", cat: 3, deck: 'flavor', tags: ["k", "a"], img: require('../assets/sprites/f_butter.png'), free: false,
+  { id: "f_butter", name: "Garlic butter", cat: 3, deck: 'flavor', tags: ["k", "a"], img: require('../assets/sprites/f_butter.png'),
     buy: "Butter, garlic, parsley",
     how: "melt butter with garlic for a minute and stir in parsley" },
-  { id: "f_pesto", name: "Basil pesto", cat: 3, deck: 'flavor', tags: ["k", "a"], img: require('../assets/sprites/f_pesto.png'), free: false,
+  { id: "f_pesto", name: "Basil pesto", cat: 3, deck: 'flavor', tags: ["k", "a"], img: require('../assets/sprites/f_pesto.png'),
     buy: "Basil pesto",
     how: "take the pan off the heat and stir in 2 spoonfuls of pesto" },
-  { id: "f_bbq", name: "Smoky BBQ", cat: 3, deck: 'flavor', tags: [], img: require('../assets/sprites/f_bbq.png'), free: false,
+  { id: "f_bbq", name: "Smoky BBQ", cat: 3, deck: 'flavor', tags: [], img: require('../assets/sprites/f_bbq.png'),
     buy: "Smoked paprika, tomato paste, brown sugar",
     how: "simmer tomato paste, smoked paprika, brown sugar and a splash of water" },
-  { id: "f_harissa", name: "Harissa", cat: 3, deck: 'flavor', tags: ["k"], img: require('../assets/sprites/f_harissa.png'), free: false,
+  { id: "f_harissa", name: "Harissa", cat: 3, deck: 'flavor', tags: ["k"], img: require('../assets/sprites/f_harissa.png'),
     buy: "Harissa paste, lemon",
     how: "warm a spoonful of harissa with olive oil and lemon" },
-  { id: "f_miso", name: "Miso", cat: 3, deck: 'flavor', tags: ["k", "gl"], img: require('../assets/sprites/f_miso.png'), free: false,
+  { id: "f_miso", name: "Miso", cat: 3, deck: 'flavor', tags: ["k", "gl"], img: require('../assets/sprites/f_miso.png'),
     buy: "Miso paste, spring onion",
     how: "whisk miso with a little warm water and scatter with spring onion" },
-  { id: "f_chimi", name: "Chimichurri", cat: 3, deck: 'flavor', tags: ["k"], img: require('../assets/sprites/f_chimi.png'), free: false,
+  { id: "f_chimi", name: "Chimichurri", cat: 3, deck: 'flavor', tags: ["k"], img: require('../assets/sprites/f_chimi.png'),
     buy: "Parsley, garlic, red wine vinegar",
     how: "mix chopped parsley, garlic, red wine vinegar and olive oil" },
 ];

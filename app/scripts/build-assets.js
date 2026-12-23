@@ -5,6 +5,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const ART = require('./art');
 const root = path.join(__dirname, '..');
 let made = 0;
 const out = (p, b64) => {
@@ -54,14 +55,74 @@ window.X={ING,draw,HOW,VEGMIN,LOCK,async render(kind){
   }
   const d=(await off.startRendering()).getChannelData(0);tone=real;ac=null;noiseBuf=null;st.muted=wasMuted;
   return Array.from(d);
+},async renderTheme(kind,id){
+  const g=SONGS[id],times={spin:[2.4,3.5,4.7,6],respin:[3],chaos:[2,2.9,3.8,4.7,5.6,6.6]}[kind];
+  const len=times?times[times.length-1]+.45:1.6,off=new OfflineAudioContext(1,Math.ceil(22050*len),22050);
+  ac=off;noiseBuf=null;const out=off.createGain();out.connect(off.destination);
+  if(!times)g.win(out);
+  else{
+    const end=times[times.length-1],music=off.createGain();music.connect(out);
+    let step=0,t=.02,tempo=g.tempo,tr=0,stops=[...times],roll=.012;
+    while(t<end){
+      while(stops.length>1&&t>=stops[0]){stops.shift();tr+=g.up;tempo+=g.faster}
+      const sx=60/tempo/4,s=step%g.M.length;
+      if(g.M[s])g.lead(g.M[s]+tr,t,sx,music);
+      if(g.B[s])note(g.B[s]+tr,t,sx*2.2,'triangle',.13,music);
+      g.beat(s,t,sx,music,tr);
+      if(stops.length===1&&times.length>1){roll=Math.min(.09,roll+.0022);noise(t,.05,roll,music,2500);noise(t+sx/2,.05,roll*.8,music,2500)}
+      t+=sx;step++;
+    }
+    music.gain.setValueAtTime(1,end);music.gain.linearRampToValueAtTime(0,end+.15);
+    times.forEach((x,k)=>g.stop(x,k,out));
+  }
+  const d=(await off.startRendering()).getChannelData(0);ac=null;noiseBuf=null;return Array.from(d);
 }};
+const kick=(t,o,v=.24)=>note(38,t,.13,'sine',v,o,-14);
+const SONGS={
+  // Slow, mellow, a little sleepy: warm keys over a lazy beat.
+  midnight:{tempo:106,up:1,faster:8,
+    M:[69,0,0,72,0,76,0,74, 0,72,0,69,0,0,67,0, 65,0,0,69,0,72,0,76, 0,74,0,72,0,71,0,0],
+    B:[45,0,0,0,0,0,45,0, 52,0,0,0,0,0,0,0, 41,0,0,0,0,0,41,0, 43,0,0,0,0,0,47,0],
+    lead(m,t,x,o){note(m,t,x*3.4,'triangle',.11,o);note(m+12,t,x*1.5,'sine',.025,o)},
+    beat(s,t,x,o,tr){if([0,10,16,26].includes(s))kick(t,o);if(s%16===8)noise(t,.12,.09,o,1400);if(s%2===0)noise(t+(s%4?x*.3:0),.035,.03,o,6000);
+      if(s%16===0)(s?[53,57,60,64]:[57,60,64,67]).forEach(n=>note(n+tr,t,x*13,'sine',.028,o));if(Math.random()<.3)noise(t+Math.random()*x,.008,.03,o,3000)},
+    stop(t,k,o){note(88+k*2,t,.09,'square',.05,o);noise(t,.05,.09,o,900)},
+    win(o){[72,76,79,83].forEach((n,i)=>note(n,.02+i*.13,.5,'triangle',.11,o));[60,64,67,71].forEach(n=>note(n,.56,.9,'sine',.05,o))}},
+  // A music-box waltz.
+  strawberry:{tempo:150,up:2,faster:12,
+    M:[77,0,81,0,84,0, 82,0,81,0,79,0, 77,0,79,0,81,0, 84,0,0,89,0,0],
+    B:[53,0,0,0,0,0, 58,0,0,0,0,0, 50,0,0,0,0,0, 48,0,0,0,0,0],
+    lead(m,t,x,o){note(m,t,x*3.5,'sine',.13,o);note(m+12,t,x*1.8,'sine',.045,o);note(m+19,t,x*.8,'sine',.02,o)},
+    beat(s,t,x,o,tr){if(s%6===2||s%6===4){const c={0:[65,69],1:[65,70],2:[62,69],3:[64,70]}[Math.floor(s/6)];c.forEach(n=>note(n+tr,t,x*1.4,'triangle',.045,o))}
+      if(s%6===0)kick(t,o,.13);if(s%2===0)noise(t,.025,.022,o,7000);if(s===21)note(96+tr,t,x*3,'sine',.04,o)},
+    stop(t,k,o){note(62+k*3,t,.09,'sine',.2,o,14);note(89+k,t+.06,.12,'sine',.05,o)},
+    win(o){[77,81,84,89,84,89,93].forEach((n,i)=>{note(n,.02+i*.1,.45,'sine',.12,o);note(n+12,.02+i*.1,.2,'sine',.04,o)})}},
+  // A plucky village jig.
+  cottage:{tempo:158,up:2,faster:12,
+    M:[74,76,78,81,78,76, 74,0,78,76,74,71, 69,71,74,76,74,76, 78,0,76,74,0,69],
+    B:[50,0,0,57,0,0, 55,0,0,50,0,0, 57,0,0,52,0,0, 50,0,0,57,0,0],
+    lead(m,t,x,o){note(m,t,x*2,'triangle',.13,o);note(m,t,x*.5,'square',.018,o)},
+    beat(s,t,x,o,tr){if(s%6===0)kick(t,o,.2);if(s%6===3)note(76,t,.04,'triangle',.12,o);noise(t,.03,s%3===0?.045:.018,o,6500);
+      if(s%3===2)note([62,66][s%2]+tr,t,x,'triangle',.04,o)},
+    stop(t,k,o){note(60+k*3,t,.07,'triangle',.24,o,-7);note(72+k*3,t+.05,.06,'triangle',.12,o,-5)},
+    win(o){[74,78,81,86,83,86,90].forEach((n,i)=>note(n,.02+i*.09,.3,'triangle',.15,o));[62,66,69].forEach(n=>note(n,.62,.7,'triangle',.06,o))}},
+  // Steel drums and bubbles.
+  sea:{tempo:128,up:2,faster:11,
+    M:[72,0,0,76,0,0,79,0, 81,0,79,0,76,0,0,0, 77,0,0,81,0,0,84,0, 83,0,79,0,74,0,0,0],
+    B:[48,0,0,48,0,0,55,0, 45,0,0,45,0,0,52,0, 41,0,0,41,0,0,48,0, 43,0,0,43,0,0,50,0],
+    lead(m,t,x,o){note(m,t,x*2.6,'sine',.13,o);note(m+12,t,x*1.1,'triangle',.035,o);note(m+24,t,x*.4,'sine',.02,o)},
+    beat(s,t,x,o){if(s%8===0)kick(t,o,.2);if(s%8===3||s%8===6)noise(t,.05,.05,o,3000);if(s%2)noise(t,.03,.03,o,7000);
+      if(s%4===2&&Math.random()<.7)note(66+Math.random()*16,t,.08,'sine',.07,o,12)},
+    stop(t,k,o){note(48+k*3,t,.13,'sine',.26,o,16);note(62+k*3,t+.1,.08,'sine',.1,o,12)},
+    win(o){[72,76,79,84,88,84,91].forEach((n,i)=>{note(n,.02+i*.1,.4,'sine',.13,o);if(i%2)note(n-5,.06+i*.1,.08,'sine',.08,o,14)})}},
+};
 `;
 
-const wav = (samples, gain) => {
+const wav = (samples, gain, rate = 44100) => {
   const b = Buffer.alloc(44 + samples.length * 2);
   b.write('RIFF', 0); b.writeUInt32LE(36 + samples.length * 2, 4); b.write('WAVEfmt ', 8);
-  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24);
-  b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
+  b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
   b.write('data', 36); b.writeUInt32LE(samples.length * 2, 40);
   samples.forEach((s, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, s * gain)) * 32767), 44 + i * 2));
   return b.toString('base64');
@@ -77,7 +138,7 @@ const wav = (samples, gain) => {
   page.on('pageerror', (e) => { throw e; });
   await page.setContent(html, { waitUntil: 'domcontentloaded' });
 
-  const pics = await page.evaluate(async ({ extra, raw, colors }) => {
+  const pics = await page.evaluate(async ({ extra, raw, colors, art }) => {
     const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
     const make = (w, h, fn) => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -94,27 +155,32 @@ const wav = (samples, gain) => {
       res[`sprites/${id}.png`] = make(256, 256, (x) => rows.forEach((row, py) => [...row].forEach((c, px) => {
         if (colors[c]) { x.fillStyle = colors[c]; x.fillRect(px * 16, py * 16, 16, 16); }
       })));
-    for (const [suffix, k] of [['', 1], ['@2x', 2], ['@3x', 3]])
-      res[`tile${suffix}.png`] = make(32 * k, 32 * k, (x) => {
-        x.fillStyle = '#0f3b3a'; x.fillRect(0, 0, 32 * k, 32 * k);
-        x.fillStyle = '#134a48'; x.fillRect(0, 0, 16 * k, 16 * k); x.fillRect(16 * k, 16 * k, 16 * k, 16 * k);
-      });
-    // Icon: one reel window with the shrimp on the payline.
-    const machine = (x, s) => {
-      const r = (X, Y, w, h, c) => { x.fillStyle = c; x.fillRect(X * s, Y * s, w * s, h * s); };
-      r(4, 4, 24, 24, '#2b1b2e'); r(6, 6, 20, 20, '#fff2d6'); r(6, 6, 20, 2, '#cdbb94'); r(6, 24, 20, 2, '#cdbb94');
-      x.drawImage(im.shrimp, 7 * s, 7 * s, 18 * s, 18 * s);
-    };
+    // Themes: goblin faces, wallpaper, trim and lever knobs.
+    const paint = (x, rows, colors, k, X = 0, Y = 0) => rows.forEach((row, j) => [...row].forEach((c, i) => {
+      if (colors[c]) { x.fillStyle = colors[c]; x.fillRect(X + i * k, Y + j * k, k, k); }
+    }));
+    for (const t of art.themes) {
+      for (const [pose, rows] of Object.entries(t.goblin)) res[`themes/${t.id}/goblin_${pose}.png`] = make(384, 384, (x) => paint(x, rows, art.colors, 16));
+      res[`themes/${t.id}/knob.png`] = make(256, 256, (x) => paint(x, t.knob, art.colors, 16));
+      for (const [suffix, k] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
+        res[`themes/${t.id}/tile${suffix}.png`] = make(32 * k, 32 * k, (x) => paint(x, t.tile.rows, t.tile.colors, 2 * k));
+        res[`themes/${t.id}/trim${suffix}.png`] = make(32 * k, 16 * k, (x) => paint(x, t.trim, art.colors, 2 * k));
+      }
+    }
+    const face = art.themes[0].goblin.win;
     res['icon.png'] = make(1024, 1024, (x) => {
-      x.fillStyle = '#e2453a'; x.fillRect(0, 0, 1024, 1024);
-      x.fillStyle = '#f7c948'; for (let i = 0; i < 6; i++) { x.fillRect((3 + i * 5) * 32, 32, 32, 32); x.fillRect((3 + i * 5) * 32, 30 * 32, 32, 32); }
-      machine(x, 32);
+      x.fillStyle = '#f7c948'; x.fillRect(0, 0, 1024, 1024);
+      x.fillStyle = '#ffdb70'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) x.fillRect(i * 128, j * 128, 128, 128);
+      paint(x, face, art.colors, 38, 56, 80);
     });
-    res['adaptive.png'] = make(1024, 1024, (x) => { x.translate(192, 192); machine(x, 20); });
-    res['splash.png'] = make(1024, 1024, (x) => machine(x, 32));
-    res['favicon.png'] = make(64, 64, (x) => { x.fillStyle = '#e2453a'; x.fillRect(0, 0, 64, 64); machine(x, 2); });
+    res['adaptive.png'] = make(1024, 1024, (x) => paint(x, face, art.colors, 24, 224, 212));
+    res['splash.png'] = make(1024, 1024, (x) => paint(x, art.themes[0].goblin.idle, art.colors, 40, 32, 32));
+    res['favicon.png'] = make(64, 64, (x) => paint(x, face, art.colors, 2, 8, 8));
     return res;
-  }, { extra: EXTRA, raw: RAW, colors: RAW_COLORS });
+  }, { extra: EXTRA, raw: RAW, colors: RAW_COLORS, art: {
+    colors: ART.COLORS,
+    themes: ART.THEMES.map((id) => ({ id, goblin: Object.fromEntries(ART.POSES.map((q) => [q, ART.goblin(id, q)])), knob: ART.KNOBS[id], tile: ART.TILES[id], trim: ART.TRIMS[id] })),
+  } });
   for (const [p, b] of Object.entries(pics)) out(p, b);
 
   const sounds = {};
@@ -122,6 +188,11 @@ const wav = (samples, gain) => {
   const peak = Math.max(...Object.values(sounds).map((s) => s.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
   for (const [k, s] of Object.entries(sounds)) out(`sounds/${k}.wav`, wav(s, 0.85 / peak));
 
+  for (const id of ART.THEMES.filter((t) => t !== 'classic')) {
+    const set = {};
+    for (const k of ['spin', 'respin', 'chaos', 'win']) set[k] = await page.evaluate(([a, b]) => X.renderTheme(a, b), [k, id]);
+    for (const [k, v] of Object.entries(set)) out(`sounds/${id}/${k}.wav`, wav(v, (k === 'win' ? 0.4 : 0.85) / v.reduce((m, x) => Math.max(m, Math.abs(x)), 0), 22050));
+  }
   await browser.close();
   console.log(made, 'files written, peak', peak.toFixed(2));
 })();

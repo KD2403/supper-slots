@@ -1,12 +1,13 @@
-// One-time unlock through the App Store and Google Play. No server.
-// The product must exist in both stores as a non-consumable with this id.
-export const PRODUCT_ID = 'full_machine';
+// Theme purchases through the App Store and Google Play. No server.
+// Every id in PRODUCTS (themes.ts) must exist in both stores as a non-consumable.
+import { PRODUCTS } from './themes';
 
-export type StoreEvent = { type: 'owned' } | { type: 'cancelled' } | { type: 'pending' } | { type: 'error' };
+export type StoreEvent = { type: 'owned'; product: string } | { type: 'cancelled' } | { type: 'pending' } | { type: 'error' };
 export type Store = {
-  /** Price text from the store in the buyer's currency, or null when the store is unreachable. */
-  price: string | null;
-  buy: () => Promise<void>;
+  /** Price text by product, in the buyer's currency. */
+  prices: Record<string, string>;
+  buy: (product: string) => Promise<void>;
+  /** Resolves to whether anything was found. */
   restore: () => Promise<boolean>;
   close: () => void;
 };
@@ -25,34 +26,35 @@ export async function openStore(onEvent: (e: StoreEvent) => void): Promise<Store
   }
 
   const updated = iap.purchaseUpdatedListener(async (p) => {
-    if (p.productId !== PRODUCT_ID) return;
+    if (!PRODUCTS.includes(p.productId)) return;
     if (p.purchaseState !== 'purchased') return onEvent({ type: 'pending' });
-    onEvent({ type: 'owned' });
+    onEvent({ type: 'owned', product: p.productId });
     // Google refunds purchases that are not finished within 3 days. A failure here is retried by sync() on the next launch.
     await iap.finishTransaction({ purchase: p, isConsumable: false }).catch(() => {});
   });
   const failed = iap.purchaseErrorListener((e) => onEvent({ type: iap.isUserCancelledError(e) ? 'cancelled' : 'error' }));
 
   const sync = async () => {
-    const mine = (await iap.getAvailablePurchases()).filter((p) => p.productId === PRODUCT_ID && p.purchaseState === 'purchased');
-    for (const p of mine) await iap.finishTransaction({ purchase: p, isConsumable: false }).catch(() => {});
-    if (mine.length) onEvent({ type: 'owned' });
+    const mine = (await iap.getAvailablePurchases()).filter((p) => PRODUCTS.includes(p.productId) && p.purchaseState === 'purchased');
+    for (const p of mine) {
+      onEvent({ type: 'owned', product: p.productId });
+      await iap.finishTransaction({ purchase: p, isConsumable: false }).catch(() => {});
+    }
     return mine.length > 0;
   };
 
-  let price: string | null = null;
+  const prices: Record<string, string> = {};
   try {
-    const found = await iap.fetchProducts({ skus: [PRODUCT_ID], type: 'in-app' });
-    price = found?.[0]?.displayPrice ?? null;
+    for (const p of (await iap.fetchProducts({ skus: PRODUCTS, type: 'in-app' })) ?? []) prices[p.id] = p.displayPrice;
     await sync();
   } catch {
-    // Offline: the unlock already saved on the device still applies.
+    // Offline: themes already saved on the device still work.
   }
 
   return {
-    price,
-    buy: async () => {
-      await iap.requestPurchase({ request: { apple: { sku: PRODUCT_ID }, google: { skus: [PRODUCT_ID] } }, type: 'in-app' });
+    prices,
+    buy: async (product) => {
+      await iap.requestPurchase({ request: { apple: { sku: product }, google: { skus: [product] } }, type: 'in-app' });
     },
     restore: async () => {
       await iap.restorePurchases();

@@ -1,22 +1,22 @@
 {
   "expo": {
-    "name": "Supper Slots",
-    "slug": "supper-slots",
+    "name": "Hangry Goblin",
+    "slug": "hangry-goblin",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.kd2403.supperslots",
+      "bundleIdentifier": "com.kd2403.hangrygoblin",
       "config": {
         "usesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.kd2403.supperslots",
+      "package": "com.kd2403.hangrygoblin",
       "adaptiveIcon": {
-        "backgroundColor": "#e2453a",
+        "backgroundColor": "#f7c948",
         "foregroundImage": "./assets/adaptive.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -59,7 +59,7 @@
         }
       ]
     ],
-    "scheme": "supperslots",
+    "scheme": "hangrygoblin",
     "backgroundColor": "#0f3b3a",
     "experiments": {
       "baseUrl": "/supper-slots/preview"

@@ -3,7 +3,7 @@ import { BY, type DeckId, DIETS, type DietId, type Item, ITEMS, type Plate } fro
 
 export type Basket = { items: string[]; /** Already at home: kept when the basket is spun again, left off the list. */ have: string[] };
 export type Dinner = { plate: Plate; cooked: boolean };
-export type Rules = { diets: DietId[]; skip: string[]; pro: boolean };
+export type Rules = { diets: DietId[]; skip: string[] };
 
 export const MAX_DINNERS = 7;
 /** Items per reel in a basket: carbs, veg, proteins. */
@@ -11,11 +11,10 @@ export const BASKET_SIZE = [2, 3, 2];
 /** A basket week uses at most this many different sauces (or secret ingredients), so the list stays short. */
 const MAX_BUYS = 3;
 
-export const isLocked = (i: Item, pro: boolean) => i.deck === 'flavor' && !i.free && !pro;
 const isFood = (i: Item) => !i.deck || !!i.buy;
 export const fitsDiets = (i: Item, diets: DietId[]) => !isFood(i) || DIETS.every((d) => !diets.includes(d.id) || d.ok(i));
 
-const allowed = (i: Item, r: Rules) => !r.skip.includes(i.id) && fitsDiets(i, r.diets) && !isLocked(i, r.pro);
+const allowed = (i: Item, r: Rules) => !r.skip.includes(i.id) && fitsDiets(i, r.diets);
 export const foodPool = (cat: number, r: Rules) => ITEMS.filter((i) => i.cat === cat && allowed(i, r));
 export const twistPool = (deck: DeckId, r: Rules) => ITEMS.filter((i) => i.deck === deck && allowed(i, r));
 

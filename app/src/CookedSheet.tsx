@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, TextInput, View } from 'react-native';
 import { dishName, type Plate } from './data';
 import { deletePhoto, getPhoto, photoUri } from './photos';
-import { Btn, C, T } from './theme';
+import { Btn, C0, T } from './theme';
 
 /** "I cooked it!": a photo and a name of the player's own. Both are optional. */
 export function CookedSheet({ plate, onSave }: { plate: Plate; onSave: (name: string, photo: string | null) => void }) {
@@ -40,14 +40,14 @@ export function CookedSheet({ plate, onSave }: { plate: Plate; onSave: (name: st
       </View>
       <T kind="plain" style={{ marginTop: 14, marginBottom: 6 }}>Name your creation</T>
       <TextInput value={name} onChangeText={setName} maxLength={60} placeholder="The Midnight Special" placeholderTextColor="#75686f" accessibilityLabel="Name your creation" returnKeyType="done" style={s.input} />
-      {!!msg && <T kind="plain" accessibilityLiveRegion="polite" style={{ color: C.cabDark, marginTop: 8 }}>{msg}</T>}
-      <Btn tone="gold" label="Add to my cookbook" disabled={busy} style={{ marginTop: 14, minHeight: 56, borderBottomColor: C.goldDark }}
+      {!!msg && <T kind="plain" accessibilityLiveRegion="polite" style={{ color: C0.warn, marginTop: 8 }}>{msg}</T>}
+      <Btn tone="gold" label="Add to my cookbook" disabled={busy} style={{ marginTop: 14, minHeight: 56 }}
         onPress={() => { unsaved.current = null; onSave(name.trim() || dishName(plate), photo); }} />
     </>
   );
 }
 
 const s = StyleSheet.create({
-  photo: { width: '100%', height: 220, resizeMode: 'cover', borderWidth: 3, borderColor: C.ink, marginBottom: 10 },
-  input: { minHeight: 48, paddingHorizontal: 10, fontSize: 16, color: C.ink, backgroundColor: '#fff', borderWidth: 3, borderColor: C.ink },
+  photo: { width: '100%', height: 220, resizeMode: 'cover', borderWidth: 3, borderColor: C0.ink, marginBottom: 10 },
+  input: { minHeight: 48, paddingHorizontal: 10, fontSize: 16, color: C0.ink, backgroundColor: '#fff', borderWidth: 3, borderColor: C0.ink },
 });
