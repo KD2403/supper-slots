@@ -78,7 +78,7 @@ const golden = [
 ];
 for (const [code, base, twists] of golden) need(c.encode({ base, twists }) === code, `published code ${code} changed to ${c.encode({ base, twists })}`);
 
-for (const t of th.THEMES) for (const f of [t.tile, t.trim, t.knob, ...Object.values(t.goblin), ...Object.values(t.sounds)]) need(fs.existsSync(f), `missing ${f}`);
+for (const t of th.THEMES) for (const f of [t.tile, t.trim, t.knob, ...Object.values(t.duck), ...Object.values(t.sounds)]) need(fs.existsSync(f), `missing ${f}`);
 
 // Text must stand out from what is behind it in every theme.
 const lum = (h) => { const v = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };

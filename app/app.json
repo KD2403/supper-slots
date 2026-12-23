@@ -16,7 +16,7 @@
     "android": {
       "package": "com.kd2403.hangrygoblin",
       "adaptiveIcon": {
-        "backgroundColor": "#f7c948",
+        "backgroundColor": "#4fb7c6",
         "foregroundImage": "./assets/adaptive.png"
       },
       "predictiveBackGestureEnabled": false,

@@ -5,8 +5,9 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { encode } from './codes';
 import { DECKS, decksOf, dishName, type Item, type Mode, type Plate } from './data';
-import { Bulbs, buzz, Frame, Goblin, Lever, LEVER_W, type Pose } from './Machine';
+import { Bulbs, buzz, Frame, Duck, Lever, LEVER_W, type Pose } from './Machine';
 import * as Haptics from 'expo-haptics';
+import { APP_NAME } from './name';
 import { Badges } from './PlateSheet';
 import { Reel, type Spin } from './Reel';
 import { Btn, makeStyles, T } from './theme';
@@ -59,9 +60,9 @@ export function VideoStage({ mode, start, spins, fillers, landed, pose, busy, wo
         <View style={{ paddingRight: LEVER_W }}>
           <View style={s.cab}>
             <View style={s.sign}>
-              <Goblin pose={pose} still={still} size={small ? 64 : 92} />
+              <Duck pose={pose} still={still} size={small ? 64 : 92} />
               <View style={{ flex: 1 }}>
-                <T kind="title" accessibilityRole="header" maxFontSizeMultiplier={1} style={s.logo}>{'HANGRY\nGOBLIN'}</T>
+                <T kind="title" accessibilityRole="header" maxFontSizeMultiplier={1} style={s.logo}>{APP_NAME.toUpperCase().replace(' ', '\n')}</T>
                 <Bulbs busy={busy && !still} />
               </View>
             </View>

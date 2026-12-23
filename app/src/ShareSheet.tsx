@@ -4,6 +4,7 @@ import { Image, ImageBackground, useWindowDimensions, View } from 'react-native'
 import { captureRef } from 'react-native-view-shot';
 import { encode } from './codes';
 import { BY, type Plate } from './data';
+import { APP_NAME } from './name';
 import { photoUri } from './photos';
 import { Btn, makeStyles, T, useTheme } from './theme';
 
@@ -57,9 +58,9 @@ export function ShareSheet({ card, onDelete }: { card: Card; onDelete?: () => vo
               <T kind="bold" numberOfLines={photo ? 2 : 4} maxFontSizeMultiplier={1} style={{ fontSize: w * 0.055, lineHeight: w * 0.066, textAlign: 'center' }}>{name}</T>
             </View>
             <View style={s.foot}>
-              <Image source={look.goblin.win} style={{ width: w * 0.12, height: w * 0.12 }} />
+              <Image source={look.duck.win} style={{ width: w * 0.12, height: w * 0.12 }} />
               <View>
-                <T kind="title" maxFontSizeMultiplier={1} style={[s.brand, { fontSize: w * 0.03 }]}>HANGRY GOBLIN</T>
+                <T kind="title" maxFontSizeMultiplier={1} style={[s.brand, { fontSize: w * 0.03 }]}>{APP_NAME.toUpperCase()}</T>
                 {code && <T kind="plain" maxFontSizeMultiplier={1} style={[s.brand, { fontSize: w * 0.042, fontWeight: '700' }]}>Code {code}</T>}
               </View>
             </View>

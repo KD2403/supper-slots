@@ -21,7 +21,8 @@ npm run preview     # rebuilds ../preview, the web preview on GitHub Pages
 - `src/codes.ts`: plate codes. Only add new food or twists at the end of their reel or deck in `src/data.ts`, or published codes change meaning
 - `src/purchase.ts`: theme purchases. Both stores need these non-consumable products: `theme_midnight`, `theme_strawberry`, `theme_cottage`, `theme_sea`, `theme_pack_1`
 - `assets/sprites`: one 256 x 256 PNG per item. To use the final art, replace the files and keep the names
-- `scripts/art.js`: the goblin, wallpapers, trims and lever knobs, one letter per pixel
+- `scripts/art.js`: the duck, wallpapers, trims and lever knobs, one letter per pixel
+- `src/name.ts`: the app name on screen
 - `scripts/build-assets.js`: draws the art and renders the music
 
 In development and on the web, themes are a demo and take no payment. Real purchases, sharing, the camera and vibration need a phone.

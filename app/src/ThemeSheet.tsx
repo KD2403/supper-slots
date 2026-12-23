@@ -51,7 +51,7 @@ export function ThemeSheet({ owned, store, message, demo, onMessage, onWear, onT
         return (
           <View key={t.id} style={s.card}>
             <ImageBackground source={t.tile} resizeMode="repeat" style={s.scene} imageStyle={{ width: '100%', height: '100%' }}>
-              <Image source={t.goblin.win} style={{ width: 84, height: 84 }} />
+              <Image source={t.duck.win} style={{ width: 84, height: 84 }} />
               <View style={[s.mini, { backgroundColor: t.C.cab }]}><View style={s.window} /><View style={[s.window, { height: 12, backgroundColor: t.C.gold }]} /></View>
               <Image source={t.knob} style={{ width: 44, height: 44 }} />
             </ImageBackground>

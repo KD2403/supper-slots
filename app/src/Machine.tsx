@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, ImageBackground, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { DECKS, decksOf, type Item, type Mode, MODES } from './data';
+import { APP_NAME } from './name';
 import { Reel, type Spin } from './Reel';
 import { Btn, makeStyles, T, useTheme } from './theme';
 
@@ -55,8 +56,8 @@ export function Machine({ width, mode, start, spins, fillers, landed, pose, busy
       <View style={s.cab}>
         <View style={s.marquee}>
           <View style={s.sign}>
-            <Goblin pose={pose} still={still} size={small ? 56 : 70} />
-            <T kind="title" accessibilityRole="header" maxFontSizeMultiplier={1} style={[s.logo, small && { fontSize: 15, lineHeight: 21 }]}>{'HANGRY\nGOBLIN'}</T>
+            <Duck pose={pose} still={still} size={small ? 56 : 70} />
+            <T kind="title" accessibilityRole="header" maxFontSizeMultiplier={1} style={[s.logo, small && { fontSize: 15, lineHeight: 21 }]}>{APP_NAME.toUpperCase().replace(' ', '\n')}</T>
             <Pressable onPress={onMute} accessibilityRole="switch" accessibilityState={{ checked: !muted }} accessibilityLabel="Music and sounds"
               style={({ pressed }) => [s.mute, muted && { backgroundColor: '#d9cdb4' }, pressed && { transform: [{ translateY: 2 }] }]}>
               <Image source={muted ? SOUND_OFF : SOUND_ON} style={{ width: 38, height: 38 }} />
@@ -123,9 +124,9 @@ export function Machine({ width, mode, start, spins, fillers, landed, pose, busy
 
 export type Pose = 'idle' | 'spin' | 'win';
 
-/** The goblin: grumpy, then wide-eyed and hopping while the reels turn, then fed. */
-export function Goblin({ pose, still, size }: { pose: Pose; still: boolean; size: number }) {
-  const { goblin } = useTheme();
+/** The duck: grumpy, then wide-eyed and hopping while the reels turn, then fed. */
+export function Duck({ pose, still, size }: { pose: Pose; still: boolean; size: number }) {
+  const { duck } = useTheme();
   const [y] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (still || pose === 'idle') return;
@@ -141,7 +142,7 @@ export function Goblin({ pose, still, size }: { pose: Pose; still: boolean; size
     <Animated.View style={{ width: size, height: size, transform: [{ translateY: y }] }}>
       {/* All three stay mounted, so a face never blinks out while it loads. */}
       {(['idle', 'spin', 'win'] as const).map((p) => (
-        <Image key={p} source={goblin[p]} fadeDuration={0} style={{ position: 'absolute', width: size, height: size, opacity: p === pose ? 1 : 0 }} />
+        <Image key={p} source={duck[p]} fadeDuration={0} style={{ position: 'absolute', width: size, height: size, opacity: p === pose ? 1 : 0 }} />
       ))}
     </Animated.View>
   );

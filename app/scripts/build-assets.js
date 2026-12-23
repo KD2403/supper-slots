@@ -155,31 +155,31 @@ const wav = (samples, gain, rate = 44100) => {
       res[`sprites/${id}.png`] = make(256, 256, (x) => rows.forEach((row, py) => [...row].forEach((c, px) => {
         if (colors[c]) { x.fillStyle = colors[c]; x.fillRect(px * 16, py * 16, 16, 16); }
       })));
-    // Themes: goblin faces, wallpaper, trim and lever knobs.
+    // Themes: duck faces, wallpaper, trim and lever knobs.
     const paint = (x, rows, colors, k, X = 0, Y = 0) => rows.forEach((row, j) => [...row].forEach((c, i) => {
       if (colors[c]) { x.fillStyle = colors[c]; x.fillRect(X + i * k, Y + j * k, k, k); }
     }));
     for (const t of art.themes) {
-      for (const [pose, rows] of Object.entries(t.goblin)) res[`themes/${t.id}/goblin_${pose}.png`] = make(384, 384, (x) => paint(x, rows, art.colors, 16));
+      for (const [pose, rows] of Object.entries(t.duck)) res[`themes/${t.id}/duck_${pose}.png`] = make(384, 384, (x) => paint(x, rows, art.colors, 12));
       res[`themes/${t.id}/knob.png`] = make(256, 256, (x) => paint(x, t.knob, art.colors, 16));
       for (const [suffix, k] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
         res[`themes/${t.id}/tile${suffix}.png`] = make(32 * k, 32 * k, (x) => paint(x, t.tile.rows, t.tile.colors, 2 * k));
         res[`themes/${t.id}/trim${suffix}.png`] = make(32 * k, 16 * k, (x) => paint(x, t.trim, art.colors, 2 * k));
       }
     }
-    const face = art.themes[0].goblin.win;
+    const face = art.themes[0].duck.win;
     res['icon.png'] = make(1024, 1024, (x) => {
-      x.fillStyle = '#f7c948'; x.fillRect(0, 0, 1024, 1024);
-      x.fillStyle = '#ffdb70'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) x.fillRect(i * 128, j * 128, 128, 128);
-      paint(x, face, art.colors, 38, 56, 80);
+      x.fillStyle = '#4fb7c6'; x.fillRect(0, 0, 1024, 1024);
+      x.fillStyle = '#62c4d2'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) x.fillRect(i * 128, j * 128, 128, 128);
+      paint(x, face, art.colors, 29, 48, 48);
     });
-    res['adaptive.png'] = make(1024, 1024, (x) => paint(x, face, art.colors, 24, 224, 212));
-    res['splash.png'] = make(1024, 1024, (x) => paint(x, art.themes[0].goblin.idle, art.colors, 40, 32, 32));
-    res['favicon.png'] = make(64, 64, (x) => paint(x, face, art.colors, 2, 8, 8));
+    res['adaptive.png'] = make(1024, 1024, (x) => paint(x, face, art.colors, 18, 224, 224));
+    res['splash.png'] = make(1024, 1024, (x) => paint(x, art.themes[0].duck.idle, art.colors, 30, 32, 32));
+    res['favicon.png'] = make(64, 64, (x) => paint(x, face, art.colors, 2));
     return res;
   }, { extra: EXTRA, raw: RAW, colors: RAW_COLORS, art: {
     colors: ART.COLORS,
-    themes: ART.THEMES.map((id) => ({ id, goblin: Object.fromEntries(ART.POSES.map((q) => [q, ART.goblin(id, q)])), knob: ART.KNOBS[id], tile: ART.TILES[id], trim: ART.TRIMS[id] })),
+    themes: ART.THEMES.map((id) => ({ id, duck: Object.fromEntries(ART.POSES.map((q) => [q, ART.duck(id, q)])), knob: ART.KNOBS[id], tile: ART.TILES[id], trim: ART.TRIMS[id] })),
   } });
   for (const [p, b] of Object.entries(pics)) out(p, b);
 
