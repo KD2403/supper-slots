@@ -1,4 +1,4 @@
-# Hangry Goblin app
+# Hangry Duck app
 
 Expo (React Native) app for iOS and Android. The web prototype it follows is `../index.html`.
 
@@ -26,4 +26,4 @@ npm run preview     # rebuilds ../preview, the web preview on GitHub Pages
 - `scripts/build-assets.js`: draws the art and renders the music
 
 In development and on the web, themes are a demo and take no payment. Real purchases, sharing, the camera and vibration need a phone.
-Before the first store upload, confirm the app name and `com.kd2403.hangrygoblin` in `app.json`: the id cannot change afterwards.
+Before the first store upload, confirm the app name and `com.kd2403.hangryduck` in `app.json`: the id cannot change afterwards.

@@ -1,20 +1,20 @@
 {
   "expo": {
-    "name": "Hangry Goblin",
-    "slug": "hangry-goblin",
+    "name": "Hangry Duck",
+    "slug": "hangry-duck",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.kd2403.hangrygoblin",
+      "bundleIdentifier": "com.kd2403.hangryduck",
       "config": {
         "usesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.kd2403.hangrygoblin",
+      "package": "com.kd2403.hangryduck",
       "adaptiveIcon": {
         "backgroundColor": "#4fb7c6",
         "foregroundImage": "./assets/adaptive.png"
@@ -59,7 +59,7 @@
         }
       ]
     ],
-    "scheme": "hangrygoblin",
+    "scheme": "hangryduck",
     "backgroundColor": "#0f3b3a",
     "experiments": {
       "baseUrl": "/supper-slots/preview"
