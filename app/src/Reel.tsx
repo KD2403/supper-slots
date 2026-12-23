@@ -50,8 +50,8 @@ export const Reel = memo(function Reel({ start, filler, spin, cell, height, wide
       <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: (height - cell) / 2 - cell, transform: [{ translateY: y }] }}>
         {[...ring, ...ring.slice(0, SHOWN)].map((x, i) => (
           <View key={i} style={[s.cell, { height: cell }]}>
-            <Image source={x.img} style={wide ? s.icon : { width: cell * 0.78, height: cell * 0.78 }} fadeDuration={0} />
-            {wide && <T kind="bold" numberOfLines={1} style={s.name}>{x.name}</T>}
+            <Image source={x.img} style={wide ? { width: Math.min(40, cell - 10), height: Math.min(40, cell - 10) } : { width: cell * 0.78, height: cell * 0.78 }} fadeDuration={0} />
+            {wide && <T kind="bold" numberOfLines={2} maxFontSizeMultiplier={1} style={[s.name, x.name.length > 12 && { fontSize: 15, lineHeight: 17 }]}>{x.name}</T>}
           </View>
         ))}
       </Animated.View>
@@ -63,8 +63,7 @@ export const Reel = memo(function Reel({ start, filler, spin, cell, height, wide
 
 const s = StyleSheet.create({
   window: { flex: 1, overflow: 'hidden', backgroundColor: C.cream },
-  cell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
-  icon: { width: 40, height: 40 },
-  name: { fontSize: 19 },
+  cell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 4 },
+  name: { fontSize: 19, flexShrink: 1 },
   edge: { position: 'absolute', left: 0, right: 0, height: 8, backgroundColor: C.shade, opacity: 0.6 },
 });

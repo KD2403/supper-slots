@@ -1,11 +1,13 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
-// spin.wav and respin.wav hold the music and the reel stops together, timed to SPIN_MS and RESPIN_MS.
+// spin, chaos and respin hold the music and the reel stops together, timed to the numbers below.
 export const SPIN_MS = [2400, 3500, 4700, 6000];
+export const CHAOS_MS = [2000, 2900, 3800, 4700, 5600, 6600];
 export const RESPIN_MS = 3000;
 
 const SOURCES = {
   spin: require('../assets/sounds/spin.wav'),
+  chaos: require('../assets/sounds/chaos.wav'),
   respin: require('../assets/sounds/respin.wav'),
   win: require('../assets/sounds/win.wav'),
   pull: require('../assets/sounds/pull.wav'),

@@ -1,19 +1,34 @@
 // Renders the placeholder sprites, icons and sounds from the web prototype (../index.html).
 // Run: node scripts/build-assets.js   (needs Playwright with Chromium)
-// Final art: replace the PNGs in assets/sprites with files of the same names, and do not rerun this.
+// Final art: replace the PNGs in assets/sprites with files of the same names.
+// Files that already exist are left alone. Add --force to redraw everything.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
+let made = 0;
 const out = (p, b64) => {
   const f = path.join(root, 'assets', p);
+  if (fs.existsSync(f) && !process.argv.includes('--force')) return;
+  made++;
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f, Buffer.from(b64, 'base64'));
 };
 
+
+// Sprites the prototype never had. Same 14-wide grids and palette letters as index.html.
+const EXTRA = {
+  deck_style: ['......kk......','...wwwwwwww...','..wwwwwwwwww..','.wwwwwwwwwwww.','.wwwwwwwwwwww.','..wwwwwwwwww..','...wwwwwwww...','...wcwcwcww...','...wcwcwcww...','...wwwwwwww...','...nnnnnnnn...'],
+  deck_challenge: ['..nn......nn..','.nnn.nnnn.nnn.','.nn.rrrrrr.nn.','...rrwwwwrr...','..rrwwwKwwrr..','..rwwwwKwwwr..','..rwwwwKKKwr..','..rwwwwwwwwr..','..rrwwwwwwrr..','...rrwwwwrr...','...RrrrrrrR...','..RR......RR..'],
+  deck_secret: ['..............','..uuuuuuuuuu..','.uuuyyyyyyuuu.','.uuyyuuuuyyuu.','.uuuuuuuuyyuu.','.uuuuuuyyyuuu.','.uuuuuyyuuuuu.','.uuuuuuuuuuuu.','.uuuuuyyuuuuu.','.UUUUUyyUUUUU.','..UUUUUUUUUU..'],
+  deck_mood: ['....yyyyyy....','..yyyyyyyyyy..','.yyyyyyyyyyyy.','.yyKKyyyyKKyy.','yyyKKyyyyKKyyy','yyyyyyyyyyyyyy','yypyyyyyyyypyy','.yyyKyyyyKyyy.','.yyyyKKKKyyyy.','..yyyyyyyyyy..','....YYYYYY....'],
+  sound_on: ['..............','......KK......','.....KKK...K..','....KKKK....K.','.KKKKKKK.K..K.','.KKKKKKK..K.K.','.KKKKKKK..K.K.','.KKKKKKK.K..K.','....KKKK....K.','.....KKK...K..','......KK......'],
+  sound_off: ['..............','r.....KK......','rr...KKK......','.rr.KKKK......','.KrrKKKK......','.KKrrKKK......','.KKKrrKK......','.KKKKrrK......','....KKrr......','.....KKrr.....','......KKrr....','........rr....'],
+};
+
 const HOOK = `
-window.X={ING,HOW,VEGMIN,LOCK,async render(kind){
-  const spec={spin:[6,[2.4,3.5,4.7,6]],respin:[3,[3]],win:[1.2],pull:[.3],blip:[.12]}[kind];
+window.X={ING,draw,HOW,VEGMIN,LOCK,async render(kind){
+  const spec={spin:[6,[2.4,3.5,4.7,6]],respin:[3,[3]],win:[1.2],pull:[.3],blip:[.12],chaos:[6.6,[2,2.9,3.8,4.7,5.6,6.6]]}[kind];
   const len=spec[0]+(spec[1]?.35:.1),off=new OfflineAudioContext(1,Math.ceil(44100*len),44100);
   off.resume=()=>Promise.resolve();
   let shift=0;const real=tone;tone=(f,d,ty,v,w=0,de)=>real(f,d,ty,v,w+shift,de);
@@ -55,7 +70,7 @@ const wav = (samples, gain) => {
   page.on('pageerror', (e) => { throw e; });
   await page.setContent(html, { waitUntil: 'domcontentloaded' });
 
-  const pics = await page.evaluate(async () => {
+  const pics = await page.evaluate(async (extra) => {
     const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
     const make = (w, h, fn) => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -64,7 +79,7 @@ const wav = (samples, gain) => {
     };
     const res = {};
     const im = {};
-    for (const i of [...X.ING, { id: 'lock', img: X.LOCK }]) {
+    for (const i of [...X.ING, { id: 'lock', img: X.LOCK }, ...Object.entries(extra).map(([id, rows]) => ({ id, img: X.draw(rows) }))]) {
       im[i.id] = await load(i.img);
       res[`sprites/${i.id}.png`] = make(256, 256, (x) => x.drawImage(im[i.id], 0, 0, 256, 256));
     }
@@ -88,15 +103,14 @@ const wav = (samples, gain) => {
     res['splash.png'] = make(1024, 1024, (x) => machine(x, 32));
     res['favicon.png'] = make(64, 64, (x) => { x.fillStyle = '#e2453a'; x.fillRect(0, 0, 64, 64); machine(x, 2); });
     return res;
-  });
+  }, EXTRA);
   for (const [p, b] of Object.entries(pics)) out(p, b);
 
   const sounds = {};
-  for (const k of ['spin', 'respin', 'win', 'pull', 'blip']) sounds[k] = await page.evaluate((x) => X.render(x), k);
+  for (const k of ['spin', 'respin', 'chaos', 'win', 'pull', 'blip']) sounds[k] = await page.evaluate((x) => X.render(x), k);
   const peak = Math.max(...Object.values(sounds).map((s) => s.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
   for (const [k, s] of Object.entries(sounds)) out(`sounds/${k}.wav`, wav(s, 0.85 / peak));
 
-  if (process.argv[2] === '--data') fs.writeFileSync(process.argv[3], JSON.stringify(await page.evaluate(() => ({ ING: X.ING.map(({ img, ...i }) => i), HOW: X.HOW, VEGMIN: X.VEGMIN }))));
   await browser.close();
-  console.log(Object.keys(pics).length, 'images,', Object.keys(sounds).length, 'sounds, peak', peak.toFixed(2));
+  console.log(made, 'files written, peak', peak.toFixed(2));
 })();

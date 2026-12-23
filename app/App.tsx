@@ -3,69 +3,100 @@ import { PressStart2P_400Regular } from '@expo-google-fonts/press-start-2p';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, ImageBackground, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BY, DAYS, DIETS, dishName, fitsDiets, FREE_DAYS, GROUPS, isLocked, ITEMS, LOCK_IMG, pick, type Plate, pool, stepsFor } from './src/data';
+import { BY, DECKS, decksOf, DIETS, dishName, type Item, ITEMS, LOCK_IMG, type Mode, type Plate } from './src/data';
+import { CookedSheet } from './src/CookedSheet';
 import { Machine } from './src/Machine';
+import { deletePhoto, photoUri } from './src/photos';
+import { basketPool, basketTwists, fitsDiets, foodPool, isLocked, MAX_DINNERS, pick, pickFromBasket, twistPool } from './src/plan';
+import { PlateSheet } from './src/PlateSheet';
 import { openStore, type Store } from './src/purchase';
 import type { Spin } from './src/Reel';
-import { ShareSheet } from './src/ShareSheet';
-import { loadSounds, play, RESPIN_MS, setMuted, SPIN_MS } from './src/sound';
+import { type Card, ShareSheet } from './src/ShareSheet';
+import { Sheet } from './src/Sheet';
+import { CHAOS_MS, loadSounds, play, RESPIN_MS, setMuted, SPIN_MS } from './src/sound';
 import { type State, useStore } from './src/store';
-import { Btn, C, T } from './src/theme';
+import { Btn, C, H, T } from './src/theme';
 import { UnlockSheet } from './src/UnlockSheet';
+import { Week } from './src/Week';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-const ALL = [0, 1, 2, 3];
+const GROUPS = ['Carbs', 'Veg', 'Proteins', 'Flavors', 'Secret ingredients'];
+const inGroup = (i: Item, g: number) => (g < 3 ? i.cat === g : g === 3 ? i.deck === 'flavor' : i.deck === 'secret');
 const DEMO = __DEV__ || Platform.OS === 'web'; // no store in development or in the web preview
 const toggle = <X,>(a: X[], x: X) => (a.includes(x) ? a.filter((y) => y !== x) : [...a, x]);
 
 export default function App() {
   const [fonts, fontError] = useFonts({ PressStart2P_400Regular, PixelifySans_400Regular, PixelifySans_600SemiBold });
-  const { state, update } = useStore();
+  const { state, update, saveFailed } = useStore();
   const ready = (fonts || !!fontError) && !!state;
   useEffect(() => { if (ready) SplashScreen.hideAsync().catch(() => {}); }, [ready]);
   if (!ready) return null;
-  return <SafeAreaProvider><Home st={state} update={update} /></SafeAreaProvider>;
+  return <SafeAreaProvider><Home st={state} update={update} saveFailed={saveFailed} /></SafeAreaProvider>;
 }
 
-function Home({ st, update }: { st: State; update: (fn: (s: State) => Partial<State>) => void }) {
+type Popup =
+  | { kind: 'plate' }
+  | { kind: 'cooked'; index: number }
+  | { kind: 'share'; card: Card; entry?: string }
+  | { kind: 'unlock'; why: string };
+
+type HomeProps = { st: State; update: (fn: (s: State) => Partial<State>) => void; saveFailed: boolean };
+
+function Home({ st, update, saveFailed }: HomeProps) {
   const inset = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width, 480) - 28;
   const [still, setStill] = useState(false);
   const [busy, setBusy] = useState(false);
   const [won, setWon] = useState(0);
-  const [spins, setSpins] = useState<(Spin | null)[]>([null, null, null, null]);
   const [toast, setToast] = useState('');
-  const [why, setWhy] = useState<string | null>(null);
+  const [popup, setPopup] = useState<Popup | null>(null);
+  const [last, setLast] = useState<Popup | null>(null);
+  if (popup && popup !== last) setLast(popup);
+  const view = popup ?? last; // keeps the content in place while the popup fades out
+  const [plateMsg, setPlateMsg] = useState('');
   const [storeMsg, setStoreMsg] = useState('');
   const [store, setStore] = useState<Store | null>(null);
-  const [sharing, setSharing] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [clearing, setClearing] = useState(false);
 
-  const live = useRef(st);
-  useEffect(() => { live.current = st; }, [st]);
-  const landing = useRef<{ left: number; plate: Plate | null }>({ left: 0, plate: null });
+  const reveal = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // What each reel shows, and what flies past while it turns.
-  const [start] = useState(() => ALL.map((k) => (st.result ? BY[st.result[k]] : pick(pool(k, { ...st, skip: [], diets: [] })))));
-  const fillers = useMemo(() => ALL.map((k) => () => {
-    const p = pool(k, live.current);
-    return pick(p.length ? p : ITEMS.filter((i) => i.cat === k && !isLocked(i, live.current.pro)));
-  }), []);
-  const shown = useRef(start.map((i) => i.id));
+  // Reels 0 to 2 are carb, veg and protein. After them comes one reel per twist deck.
+  const decks = decksOf(st.mode);
+  const poolFor = (k: number, s: State): Item[] => {
+    const deck = decksOf(s.mode)[k - 3];
+    const basket = s.fromBasket ? s.basket : null;
+    if (k > 2) return basket ? basketTwists(deck, s, s.dinners) : twistPool(deck, s);
+    return basket ? basketPool(k, basket, s) : foodPool(k, s);
+  };
+  const [start, setStart] = useState<Item[]>(() => [
+    ...[0, 1, 2].map((k) => (st.result ? BY[st.result.base[k]] : pick(foodPool(k, { ...st, skip: [], diets: [] })))),
+    ...decks.map((d) => BY[st.result?.twists.find((id) => BY[id].deck === d) ?? ''] ?? pick(twistPool(d, { ...st, skip: [], diets: [] }))),
+  ]);
+  const [landed, setLanded] = useState<(Item | null)[]>(start);
+  const [spins, setSpins] = useState<(Spin | null)[]>([]);
+  const target = useRef<Item[]>(start);
+  const left = useRef(0);
+  const fillers = start.map((_, k) => () => {
+    const p = poolFor(k, st);
+    return p.length ? pick(p) : start[k];
+  });
 
   useEffect(() => {
     loadSounds();
     AccessibilityInfo.isReduceMotionEnabled().then(setStill).catch(() => {});
     const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
-    return () => sub.remove();
+    return () => { sub.remove(); clearTimeout(reveal.current); };
   }, []);
   useEffect(() => setMuted(st.muted), [st.muted]);
 
-  const unlock = () => { update(() => ({ pro: true })); setWhy(null); setStoreMsg(''); };
+  const unlock = () => {
+    update(() => ({ pro: true }));
+    setPopup((p) => (p?.kind === 'unlock' ? null : p));
+    setStoreMsg('');
+  };
   const connect = async () => {
     const s = await openStore((e) => {
       if (e.type === 'owned') unlock();
@@ -76,68 +107,84 @@ function Home({ st, update }: { st: State; update: (fn: (s: State) => Partial<St
   };
   useEffect(() => { if (!DEMO) connect(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const askUnlock = (reason: string) => { setStoreMsg(''); setWhy(reason); };
-
-  const spin = (reels: number[], lever = false) => {
-    if (busy) return;
-    const empty = reels.find((k) => !pool(k, st).length);
-    if (empty !== undefined) {
-      setToast(`No ${GROUPS[empty].toLowerCase()} left with these filters. Turn off an eating style or bring back an ingredient.`);
-      return;
-    }
-    const ids = [...shown.current];
-    const next = [...spins];
-    reels.forEach((k, i) => {
-      const target = pick(pool(k, st), ids[k]);
-      ids[k] = target.id;
-      const ms = still ? 400 + 150 * i : reels.length > 1 ? SPIN_MS[i] : RESPIN_MS;
-      next[k] = { key: (spins[k]?.key ?? 0) + 1, target, ms };
-    });
-    shown.current = ids;
-    landing.current = { left: reels.length, plate: ids as Plate };
-    setToast('');
-    setBusy(true);
-    setSpins(next);
-    if (lever) play('pull');
-    if (!still) play(reels.length > 1 ? 'spin' : 'respin');
-  };
-
-  const onStop = () => {
-    const l = landing.current;
-    if (--l.left > 0 || !l.plate) return;
-    const plate = l.plate;
-    play('win');
-    update(() => ({ result: plate }));
-    setWon((x) => x + 1);
-    setBusy(false);
-    AccessibilityInfo.announceForAccessibility(dishName(plate));
-  };
-
-  const addWeek = () => {
-    const day = st.week.findIndex((d) => !d);
-    if (day < 0) return setToast('Week is full. Tap a day to clear it.');
-    if (!st.pro && st.week.filter(Boolean).length >= FREE_DAYS) return askUnlock(`You have ${FREE_DAYS} dinners planned. Unlock to plan all 7 days.`);
-    update((s) => ({ week: s.week.map((d, i) => (i === day ? s.result : d)) }));
-    setToast(`Added to ${DAYS[day]}.`);
+  const setMode = (mode: Mode) => {
+    if (busy || mode === st.mode) return;
+    const next = [
+      ...target.current.slice(0, 3),
+      ...decksOf(mode).map((d) => target.current.find((i) => i.deck === d) ?? pick(twistPool(d, { ...st, skip: [], diets: [] }))),
+    ];
+    target.current = next;
+    setStart(next);
+    setLanded(next);
+    setSpins([]);
+    update(() => ({ mode }));
     play('blip');
   };
 
-  const fillWeek = () => {
-    if (!st.pro) return askUnlock('Fill every empty day with one tap.');
-    const empty = ALL.find((k) => !pool(k, st).length);
-    if (empty !== undefined) return setToast(`No ${GROUPS[empty].toLowerCase()} left with these filters.`);
-    update((s) => {
-      const week = [...s.week];
-      week.forEach((d, i) => { if (!d) week[i] = ALL.map((k) => pick(pool(k, s), week[i - 1]?.[k]).id) as Plate; });
-      return { week };
+  const spin = (reels: number[], lever = false) => {
+    if (busy) return;
+    clearTimeout(reveal.current);
+    setPopup(null);
+    const empty = reels.find((k) => !poolFor(k, st).length);
+    if (empty !== undefined) {
+      const what = empty < 3 ? GROUPS[empty].toLowerCase() : DECKS.find((d) => d.id === decks[empty - 3])!.name.toLowerCase();
+      setToast(st.fromBasket && empty < 3
+        ? `No ${what} in your basket fits these filters. Spin a new basket, or let the machine use everything.`
+        : `No ${what} left with these filters. Turn off an eating style or bring back an ingredient.`);
+      return;
+    }
+    const next = [...spins];
+    const to = [...target.current];
+    reels.forEach((k, i) => {
+      const from = poolFor(k, st);
+      to[k] = st.fromBasket && k < 3 ? pickFromBasket(from, st.dinners, to[k].id) : pick(from, to[k].id);
+      const ms = still ? 400 + 150 * i : reels.length === 1 ? RESPIN_MS : (reels.length > 4 ? CHAOS_MS : SPIN_MS)[i];
+      next[k] = { key: (spins[k]?.key ?? 0) + 1, target: to[k], ms };
     });
-    play('win');
+    target.current = to;
+    left.current = reels.length;
+    setToast('');
+    setLanded((x) => x.map((i, k) => (reels.includes(k) ? null : i)));
+    setBusy(true);
+    setSpins(next);
+    if (lever) play('pull');
+    if (!still) play(reels.length === 1 ? 'respin' : reels.length > 4 ? 'chaos' : 'spin');
   };
 
-  const counts = new Map<string, number>();
-  [...st.week.flatMap((d) => d ?? []), ...st.list].forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1));
-  const list = ITEMS.filter((i) => counts.has(i.id));
-  const planned = st.week.some(Boolean) || st.list.length > 0;
+  const onStop = (k: number) => {
+    const all = target.current;
+    setLanded((x) => x.map((i, j) => (j === k ? all[k] : i)));
+    if (--left.current > 0) return;
+    const plate: Plate = { base: [all[0].id, all[1].id, all[2].id], twists: all.slice(3).map((i) => i.id) };
+    play('win');
+    update(() => ({ result: plate }));
+    setWon((x) => x + 1);
+    // Half a second to see the reels line up before the popup covers them.
+    reveal.current = setTimeout(() => { setBusy(false); setPlateMsg(''); setPopup({ kind: 'plate' }); }, 500);
+  };
+
+  const cook = () => {
+    if (!st.result) return;
+    if (st.dinners.length >= MAX_DINNERS) return setPlateMsg(`You already have ${MAX_DINNERS} dinners. Remove one below first.`);
+    const plate = st.result;
+    update((x) => ({ dinners: [...x.dinners, { plate, cooked: false }] }));
+    setPopup(null);
+    setToast('Added to your dinners below.');
+    play('blip');
+  };
+
+  const saveCooked = (index: number, name: string, photo: string | null) => {
+    const { plate } = st.dinners[index];
+    const id = String(Date.now());
+    update((x) => ({
+      dinners: x.dinners.map((d, i) => (i === index ? { ...d, cooked: true } : d)),
+      cookbook: [{ id, plate, name, photo, at: Date.now() }, ...x.cookbook],
+    }));
+    play('win');
+    setPopup({ kind: 'share', card: { plate, name, photo }, entry: id });
+  };
+
+  const title = { plate: "TODAY'S PLATE", cooked: 'I COOKED IT!', share: 'SHARE IT', unlock: 'UNLOCK ALL FLAVORS' }[view?.kind ?? 'plate'];
 
   return (
     <ImageBackground source={require('./assets/tile.png')} resizeMode="repeat" style={s.page} imageStyle={s.tile}>
@@ -156,71 +203,29 @@ function Home({ st, update }: { st: State; update: (fn: (s: State) => Partial<St
           })}
         </View>
 
-        <Machine width={width} start={start} spins={spins} fillers={fillers} busy={busy} canRespin={!!st.result} won={won} still={still}
-          muted={st.muted} onSpin={spin} onStop={onStop} onMute={() => update((x) => ({ muted: !x.muted }))} />
+        <Machine width={width} mode={st.mode} start={start} spins={spins} fillers={fillers} landed={landed} busy={busy} canRespin={!!st.result} won={won} still={still}
+          muted={st.muted} tagline={st.fromBasket ? 'Cooking from your basket.' : 'Pull the lever. Cook what lands.'}
+          onSpin={spin} onStop={onStop} onMute={() => update((x) => ({ muted: !x.muted }))} onMode={setMode} />
 
-        {!!toast && !st.result && <T kind="plain" accessibilityLiveRegion="polite" style={s.lone}>{toast}</T>}
+        {!!toast && <T kind="plain" accessibilityLiveRegion="polite" style={s.toast}>{toast}</T>}
+        {st.result && <Btn tone="cream" label="See today's plate" disabled={busy} onPress={() => { setPlateMsg(''); setPopup({ kind: 'plate' }); }} style={{ marginTop: 16 }} />}
+        {saveFailed && <T kind="plain" accessibilityLiveRegion="polite" style={s.toast}>Your last change could not be saved. Free up some space on this device.</T>}
 
-        {st.result && (
-          <View style={s.card}>
-            <T kind="title" accessibilityRole="header" style={s.cardTitle}>{"TONIGHT'S PLATE"}</T>
-            <View style={busy && { opacity: 0.35 }}>
-              <T kind="bold" style={s.dish}>{dishName(st.result)}</T>
-              {stepsFor(st.result).map((x, i) => (
-                <View key={i} style={s.step}>
-                  <View style={s.num}><T kind="title" maxFontSizeMultiplier={1} style={{ fontSize: 11, color: '#fff' }}>{i + 1}</T></View>
-                  <T kind="plain" style={{ flex: 1, lineHeight: 22 }}>{x}</T>
-                </View>
-              ))}
-            </View>
-            <View style={[s.wrap, { marginBottom: 0, marginTop: 4 }]}>
-              <Btn label="+ Add to week" disabled={busy} onPress={addWeek} />
-              <Btn tone="white" label="+ Shopping list" disabled={busy}
-                onPress={() => { update((x) => ({ list: [...x.list, ...x.result!] })); setToast('Added to shopping list.'); play('blip'); }} />
-              <Btn tone="white" label="Share plate" disabled={busy} onPress={() => setSharing(true)} />
-            </View>
-            {!!toast && <T kind="plain" accessibilityLiveRegion="polite" style={{ marginTop: 10, color: '#17605f' }}>{toast}</T>}
-          </View>
-        )}
+        <Week st={st} width={width} busy={busy} still={still} update={update} onCooked={(index) => setPopup({ kind: 'cooked', index })} />
 
-        <T kind="title" accessibilityRole="header" style={s.h}>THIS WEEK</T>
-        <View style={{ flexDirection: 'row', gap: 4 }}>
-          {st.week.map((d, i) => (
-            <Pressable key={i} disabled={!d} accessibilityRole="button" accessibilityLabel={d ? `${DAYS[i]}: ${dishName(d)}. Tap to clear` : `${DAYS[i]}: empty`}
-              onPress={() => update((x) => ({ week: x.week.map((y, j) => (j === i ? null : y)) }))} style={[s.day, d && s.dayOn]}>
-              <T kind="title" maxFontSizeMultiplier={1} style={{ fontSize: 8, color: d ? C.ink : C.cream, marginVertical: 5 }}>{DAYS[i]}</T>
-              {d?.map((id) => <Image key={id} source={BY[id].img} style={{ width: 28, height: 28 }} />)}
+        <H>MY COOKBOOK</H>
+        {!st.cookbook.length && <T kind="plain" style={{ color: C.cream, lineHeight: 22 }}>Cook a dinner, tap I cooked it!, and your creation lives here.</T>}
+        <View style={[s.wrap, { marginBottom: 0 }]}>
+          {st.cookbook.map((c) => (
+            <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`Open ${c.name}`} onPress={() => setPopup({ kind: 'share', card: c, entry: c.id })}
+              style={[s.dish, { width: Math.floor((width - 8) / 2) }]}>
+              {c.photo ? <Image source={{ uri: photoUri(c.photo) }} style={s.photo} /> : (
+                <View style={[s.photo, s.noPhoto]}>{c.plate.base.map((id) => <Image key={id} source={BY[id].img} style={{ width: 44, height: 44 }} />)}</View>
+              )}
+              <T kind="bold" numberOfLines={3} style={{ padding: 8, lineHeight: 20 }}>{c.name}</T>
             </Pressable>
           ))}
         </View>
-        {(!st.pro || st.week.some((d) => !d)) && (
-          <Btn label={st.pro ? 'Spin the whole week' : 'Spin the whole week (full version)'} onPress={fillWeek} style={{ marginTop: 12 }} />
-        )}
-
-        <T kind="title" accessibilityRole="header" style={s.h}>SHOPPING LIST</T>
-        {!list.length && <T kind="plain" style={{ color: C.cream }}>Spin a plate and add it to the week. Ingredients land here.</T>}
-        {list.map((i) => {
-          const done = st.done.includes(i.id);
-          const n = counts.get(i.id)!;
-          return (
-            <Pressable key={i.id} accessibilityRole="checkbox" accessibilityState={{ checked: done }} style={s.item}
-              onPress={() => update((x) => ({ done: toggle(x.done, i.id) }))}>
-              <Image source={i.img} style={{ width: 34, height: 34 }} />
-              <T kind="plain" style={[{ flex: 1 }, done && { textDecorationLine: 'line-through', opacity: 0.55 }]}>{i.buy ?? i.name}{n > 1 ? ` ×${n}` : ''}</T>
-              <View style={[s.box, done && { backgroundColor: C.teal }]}>{done && <T kind="plain" maxFontSizeMultiplier={1} style={{ color: '#fff', fontWeight: '700' }}>✓</T>}</View>
-            </Pressable>
-          );
-        })}
-        {planned && !clearing && <Btn tone="white" label="Start a new week" onPress={() => setClearing(true)} style={{ marginTop: 10 }} />}
-        {planned && clearing && (
-          <View style={[s.card, { marginTop: 10 }]}>
-            <T kind="plain" style={{ marginBottom: 10 }}>Clear the week and the whole shopping list?</T>
-            <View style={[s.wrap, { marginBottom: 0 }]}>
-              <Btn label="Clear both" onPress={() => { update(() => ({ week: Array(7).fill(null), list: [], done: [] })); setClearing(false); }} />
-              <Btn tone="white" label="Keep them" onPress={() => setClearing(false)} />
-            </View>
-          </View>
-        )}
 
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: picking }} onPress={() => setPicking(!picking)} style={s.fold}>
           <T kind="title" style={{ fontSize: 11, color: C.cream }}>{picking ? '▼' : '▶'} SKIP INGREDIENTS</T>
@@ -231,15 +236,15 @@ function Home({ st, update }: { st: State; update: (fn: (s: State) => Partial<St
               <View key={g}>
                 <T kind="bold" style={{ color: C.cream, marginTop: 10, marginBottom: 6 }}>{g}</T>
                 <View style={[s.wrap, { gap: 6, marginBottom: 0 }]}>
-                  {ITEMS.filter((i) => i.cat === c).map((i) => {
+                  {ITEMS.filter((i) => inGroup(i, c)).map((i) => {
                     const lock = isLocked(i, st.pro);
                     const out = !lock && !fitsDiets(i, st.diets);
                     const off = st.skip.includes(i.id);
                     return (
-                      <Pressable key={i.id} disabled={out} accessibilityRole={lock ? 'button' : 'switch'}
+                      <Pressable key={i.id} disabled={out || busy} accessibilityRole={lock ? 'button' : 'switch'}
                         accessibilityLabel={lock ? `${i.name}, locked` : i.name} accessibilityState={lock ? {} : { checked: !off, disabled: out }}
                         onPress={() => {
-                          if (lock) return askUnlock(`${i.name} is one of 9 extra flavors.`);
+                          if (lock) { setStoreMsg(''); return setPopup({ kind: 'unlock', why: `${i.name} is one of 9 extra flavors.` }); }
                           update((x) => ({ skip: toggle(x.skip, i.id) }));
                           play('blip');
                         }}
@@ -258,9 +263,25 @@ function Home({ st, update }: { st: State; update: (fn: (s: State) => Partial<St
         {DEMO && st.pro && <Btn tone="white" label="Reset the demo unlock" onPress={() => update(() => ({ pro: false }))} style={{ marginTop: 24 }} />}
       </ScrollView>
 
-      <UnlockSheet why={why} store={store} message={storeMsg} demo={DEMO} onMessage={setStoreMsg} onDemoUnlock={() => { unlock(); play('win'); }}
-        onRetry={connect} onClose={() => setWhy(null)} />
-      <ShareSheet plate={sharing ? st.result : null} onClose={() => setSharing(false)} />
+      <Sheet visible={!!popup} title={title} closeLabel={view?.kind === 'cooked' || view?.kind === 'unlock' ? 'Not now' : 'Close'} onClose={() => setPopup(null)}>
+        {view?.kind === 'plate' && st.result && (
+          <PlateSheet plate={st.result} message={plateMsg} onCook={cook} onAgain={() => spin(start.map((_, k) => k))}
+            onShare={() => setPopup({ kind: 'share', card: { plate: st.result!, name: dishName(st.result!), photo: null } })} />
+        )}
+        {view?.kind === 'cooked' && st.dinners[view.index] && (
+          <CookedSheet key={view.index} plate={st.dinners[view.index].plate} onSave={(name, photo) => saveCooked(view.index, name, photo)} />
+        )}
+        {view?.kind === 'share' && (
+          <ShareSheet card={view.card} onDelete={view.entry ? () => {
+            if (view.card.photo) deletePhoto(view.card.photo);
+            update((x) => ({ cookbook: x.cookbook.filter((c) => c.id !== view.entry) }));
+            setPopup(null);
+          } : undefined} />
+        )}
+        {view?.kind === 'unlock' && (
+          <UnlockSheet why={view.why} store={store} message={storeMsg} demo={DEMO} onMessage={setStoreMsg} onDemoUnlock={() => { unlock(); play('win'); }} onRetry={connect} />
+        )}
+      </Sheet>
     </ImageBackground>
   );
 }
@@ -272,17 +293,10 @@ const s = StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
   chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, backgroundColor: C.panel, borderWidth: 3, borderColor: C.line },
   chipOn: { backgroundColor: C.gold, borderColor: C.ink },
-  lone: { color: C.cream, marginTop: 14, lineHeight: 22 },
-  card: { marginTop: 22, padding: 14, backgroundColor: C.cream, borderWidth: 4, borderBottomWidth: 10, borderColor: C.ink },
-  cardTitle: { fontSize: 13, lineHeight: 20, marginBottom: 8 },
-  dish: { fontSize: 22, lineHeight: 28, marginBottom: 12 },
-  step: { flexDirection: 'row', gap: 8, marginBottom: 10 },
-  num: { width: 26, height: 26, backgroundColor: C.cab, borderWidth: 2, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' },
-  h: { fontSize: 12, color: C.cream, marginTop: 28, marginBottom: 10 },
-  day: { flex: 1, minHeight: 142, alignItems: 'center', backgroundColor: C.panel, borderWidth: 3, borderColor: C.line },
-  dayOn: { backgroundColor: C.cream, borderColor: C.ink },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 6, backgroundColor: C.cream, borderWidth: 3, borderColor: C.ink },
-  box: { width: 26, height: 26, borderWidth: 3, borderColor: C.ink, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  toast: { color: C.cream, marginTop: 14, lineHeight: 22 },
+  dish: { backgroundColor: C.cream, borderWidth: 3, borderBottomWidth: 7, borderColor: C.ink },
+  photo: { width: '100%', height: 130, resizeMode: 'cover' },
+  noPhoto: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: C.gold },
   fold: { marginTop: 28, minHeight: 50, justifyContent: 'center', paddingHorizontal: 12, backgroundColor: C.panel, borderWidth: 3, borderColor: C.line },
   pick: { padding: 10, paddingTop: 0, backgroundColor: C.panel, borderWidth: 3, borderTopWidth: 0, borderColor: C.line },
   ing: { minHeight: 80, alignItems: 'center', gap: 2, paddingVertical: 4, paddingHorizontal: 1, backgroundColor: C.cream, borderWidth: 3, borderColor: C.ink },

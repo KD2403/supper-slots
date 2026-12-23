@@ -1,36 +1,62 @@
 // All app data lives on this device. No account, no server.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BY, type DietId, type Plate } from './data';
+import { BY, DIETS, type DietId, type Mode, MODES, type Plate } from './data';
+import type { Basket, Dinner } from './plan';
+
+/** A dish the player made. `photo` is a stored photo name, see photos.ts. */
+export type Cooked = { id: string; plate: Plate; name: string; photo: string | null; at: number };
 
 export type State = {
   diets: DietId[];
   skip: string[];
+  mode: Mode;
   result: Plate | null;
-  week: (Plate | null)[];
-  /** Ingredients added straight to the list, outside the week plan. */
-  list: string[];
+  basket: Basket | null;
+  /** The reels only land on basket items. */
+  fromBasket: boolean;
+  dinners: Dinner[];
+  /** Ticked off the shopping list. */
   done: string[];
+  cookbook: Cooked[];
   muted: boolean;
   pro: boolean;
 };
 
 const KEY = 'supperslots.v1';
-export const EMPTY: State = { diets: [], skip: [], result: null, week: Array(7).fill(null), list: [], done: [], muted: false, pro: false };
+export const EMPTY: State = {
+  diets: [], skip: [], mode: 'flavor', result: null, basket: null, fromBasket: false, dinners: [], done: [], cookbook: [], muted: false, pro: false,
+};
 
-const isPlate = (p: unknown): p is Plate => Array.isArray(p) && p.length === 4 && p.every((id, k) => BY[id]?.cat === k);
-const ids = (v: unknown) => (Array.isArray(v) ? v.filter((id) => typeof id === 'string' && BY[id]) : []);
+const arr = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const ids = (v: unknown): string[] => arr(v).filter((id) => typeof id === 'string' && BY[id]);
 
-/** Drops anything a later version no longer knows, so an old save can never crash the app. */
+function plate(p: any): Plate | null {
+  // The first version saved a plate as four ids: carb, veg, protein, flavor.
+  const base = Array.isArray(p) ? p.slice(0, 3) : arr(p?.base);
+  const twists = ids(Array.isArray(p) ? p.slice(3) : p?.twists).filter((id) => BY[id].cat === 3);
+  return base.length === 3 && base.every((id, k) => BY[id]?.cat === k) ? { base: base as Plate['base'], twists } : null;
+}
+
+/** Reads any earlier save and drops what this version does not know, so an old save can never crash the app. */
 export function clean(raw: any): State {
   if (!raw || typeof raw !== 'object') return EMPTY;
+  const items = ids(raw.basket?.items);
+  const basket = [0, 1, 2].every((c) => items.some((id) => BY[id].cat === c)) ? { items, have: ids(raw.basket.have).filter((id) => items.includes(id)) } : null;
+  const dinners = raw.dinners ? arr(raw.dinners) : arr(raw.week).map((p) => ({ plate: p, cooked: false }));
   return {
-    diets: Array.isArray(raw.diets) ? raw.diets : [],
+    diets: arr(raw.diets).filter((id) => DIETS.some((d) => d.id === id)),
     skip: ids(raw.skip),
-    result: isPlate(raw.result) ? raw.result : null,
-    week: Array.from({ length: 7 }, (_, i) => (isPlate(raw.week?.[i]) ? raw.week[i] : null)),
-    list: ids(raw.list),
+    mode: MODES.some((m) => m.id === raw.mode) ? raw.mode : 'flavor',
+    result: plate(raw.result),
+    basket,
+    fromBasket: !!basket && !!raw.fromBasket,
+    dinners: dinners.flatMap((d) => { const p = plate(d?.plate); return p ? [{ plate: p, cooked: !!d.cooked }] : []; }),
     done: ids(raw.done),
+    cookbook: arr(raw.cookbook).flatMap((c) => {
+      const p = plate(c?.plate);
+      return p ? [{ id: String(c.id), plate: p, name: String(c.name ?? ''), photo: typeof c.photo === 'string' ? c.photo : null, at: Number(c.at) || 0 }] : [];
+    }),
     muted: !!raw.muted,
     pro: !!raw.pro,
   };
@@ -38,6 +64,7 @@ export function clean(raw: any): State {
 
 export function useStore() {
   const [state, setState] = useState<State | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const loaded = useRef(false);
   useEffect(() => {
     AsyncStorage.getItem(KEY)
@@ -46,8 +73,8 @@ export function useStore() {
       .then((v) => { loaded.current = true; setState(v); });
   }, []);
   useEffect(() => {
-    if (loaded.current && state) AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
+    if (loaded.current && state) AsyncStorage.setItem(KEY, JSON.stringify(state)).then(() => setSaveFailed(false), () => setSaveFailed(true));
   }, [state]);
   const update = useCallback((fn: (s: State) => Partial<State>) => setState((s) => (s ? { ...s, ...fn(s) } : s)), []);
-  return { state, update };
+  return { state, update, saveFailed };
 }

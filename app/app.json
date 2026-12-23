@@ -49,7 +49,15 @@
           "backgroundColor": "#0f3b3a"
         }
       ],
-      "expo-iap"
+      "expo-iap",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": false,
+          "cameraPermission": "Take a picture of the dish you cooked and keep it in your cookbook.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "scheme": "supperslots",
     "backgroundColor": "#0f3b3a",
