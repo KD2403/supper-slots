@@ -22,8 +22,15 @@ const EXTRA = {
   deck_challenge: ['..nn......nn..','.nnn.nnnn.nnn.','.nn.rrrrrr.nn.','...rrwwwwrr...','..rrwwwKwwrr..','..rwwwwKwwwr..','..rwwwwKKKwr..','..rwwwwwwwwr..','..rrwwwwwwrr..','...rrwwwwrr...','...RrrrrrrR...','..RR......RR..'],
   deck_secret: ['..............','..uuuuuuuuuu..','.uuuyyyyyyuuu.','.uuyyuuuuyyuu.','.uuuuuuuuyyuu.','.uuuuuuyyyuuu.','.uuuuuyyuuuuu.','.uuuuuuuuuuuu.','.uuuuuyyuuuuu.','.UUUUUyyUUUUU.','..UUUUUUUUUU..'],
   deck_mood: ['....yyyyyy....','..yyyyyyyyyy..','.yyyyyyyyyyyy.','.yyKKyyyyKKyy.','yyyKKyyyyKKyyy','yyyyyyyyyyyyyy','yypyyyyyyyypyy','.yyyKyyyyKyyy.','.yyyyKKKKyyyy.','..yyyyyyyyyy..','....YYYYYY....'],
-  sound_on: ['..............','......KK......','.....KKK...K..','....KKKK....K.','.KKKKKKK.K..K.','.KKKKKKK..K.K.','.KKKKKKK..K.K.','.KKKKKKK.K..K.','....KKKK....K.','.....KKK...K..','......KK......'],
-  sound_off: ['..............','r.....KK......','rr...KKK......','.rr.KKKK......','.KrrKKKK......','.KKrrKKK......','.KKKrrKK......','.KKKKrrK......','....KKrr......','.....KKrr.....','......KKrr....','........rr....'],
+};
+
+// Drawn pixel for pixel on 16 x 16, with their own outline (k), so the sound waves stay thin.
+const RAW_COLORS = { k: '#2b1b2e', w: '#fff6e8', c: '#f3dfb0', r: '#e2453a', R: '#a82c2a' };
+const SPEAKER = ['................', '.......kk', '......kwk', '.....kwwk', '.kkkkwwwk', 'krrkwwwwk', 'krrkwwwwk', 'krrkwwwwk', 'krrkwwwwk', 'kRRkwwwck', '.kkkkwwck', '.....kwck', '......kck', '.......kk', '................', '................'];
+const speaker = (right) => SPEAKER.map((row, y) => row.padEnd(9, '.').slice(0, 9) + (right[y] ?? '.......'));
+const RAW = {
+  sound_on: speaker({ 2: '...k...', 3: '....k..', 4: '.k...k.', 5: '..k..k.', 6: '..k...k', 7: '..k...k', 8: '..k...k', 9: '..k..k.', 10: '.k...k.', 11: '....k..', 12: '...k...' }),
+  sound_off: speaker({ 5: '.rr..rr', 6: '..rrrr.', 7: '...rr..', 8: '...rr..', 9: '..rrrr.', 10: '.rr..rr' }),
 };
 
 const HOOK = `
@@ -70,7 +77,7 @@ const wav = (samples, gain) => {
   page.on('pageerror', (e) => { throw e; });
   await page.setContent(html, { waitUntil: 'domcontentloaded' });
 
-  const pics = await page.evaluate(async (extra) => {
+  const pics = await page.evaluate(async ({ extra, raw, colors }) => {
     const load = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = src; });
     const make = (w, h, fn) => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -83,6 +90,10 @@ const wav = (samples, gain) => {
       im[i.id] = await load(i.img);
       res[`sprites/${i.id}.png`] = make(256, 256, (x) => x.drawImage(im[i.id], 0, 0, 256, 256));
     }
+    for (const [id, rows] of Object.entries(raw))
+      res[`sprites/${id}.png`] = make(256, 256, (x) => rows.forEach((row, py) => [...row].forEach((c, px) => {
+        if (colors[c]) { x.fillStyle = colors[c]; x.fillRect(px * 16, py * 16, 16, 16); }
+      })));
     for (const [suffix, k] of [['', 1], ['@2x', 2], ['@3x', 3]])
       res[`tile${suffix}.png`] = make(32 * k, 32 * k, (x) => {
         x.fillStyle = '#0f3b3a'; x.fillRect(0, 0, 32 * k, 32 * k);
@@ -103,7 +114,7 @@ const wav = (samples, gain) => {
     res['splash.png'] = make(1024, 1024, (x) => machine(x, 32));
     res['favicon.png'] = make(64, 64, (x) => { x.fillStyle = '#e2453a'; x.fillRect(0, 0, 64, 64); machine(x, 2); });
     return res;
-  }, EXTRA);
+  }, { extra: EXTRA, raw: RAW, colors: RAW_COLORS });
   for (const [p, b] of Object.entries(pics)) out(p, b);
 
   const sounds = {};
