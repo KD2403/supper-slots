@@ -84,7 +84,7 @@ for (const t of th.THEMES) for (const f of [t.tile, t.trim, t.knob, ...Object.va
 const lum = (h) => { const v = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 for (const { id, C } of th.THEMES) {
-  const pairs = { page: [C.onBg, C.bg, 4.5], chips: [C.onPanel, C.panel, 4.5], cabinet: [C.onCab, C.cab, 3.9], twists: ['#ffffff', C.mode, 4.5], button: ['#fff2d6', C.main, 4.5], gold: [C.ink, C.gold, 4.5], logo: [C.logo, C.cream, 3] };
+  const pairs = { page: [C.onBg, C.bg, 4.5], chips: [C.onPanel, C.panel, 4.5], cabinet: [C.onCab, C.cab, 3.9], twists: ['#ffffff', C.mode, 4.5], button: ['#fff2d6', C.main, 4.5], gold: [C.ink, C.gold, 4.5], logo: [C.logo, C.cream, 3], popup: [C.ink, C.paper, 7], warning: ['#a82c2a', C.paper, 4.5] };
   for (const [k, [a, b, min]] of Object.entries(pairs)) need(contrast(a, b) >= min, `${id} ${k}: contrast ${contrast(a, b).toFixed(2)}`);
 }
 console.log(`codes: 20000 round trips, ${((caught / typos) * 100).toFixed(1)}% of typos caught. ${th.THEMES.length} themes`);
